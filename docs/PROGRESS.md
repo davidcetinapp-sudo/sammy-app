@@ -5,24 +5,28 @@
 
 ## Milestone actual
 
-**M4 — Inteligencia local** (M3 cerrado; ver "Terminadas")
+**M5 — Salud** (M4 cerrado; ver "Terminadas")
 
 ## En curso
 
-- [ ] M4-01 — Motor de predicción de sueño (`src/domain/prediction/sleep.ts`): próxima ventana probable + intervalo + confidence, determinístico
+- [ ] M5-01 — Health hub real: reemplazar los destinos deshabilitados de `/health` con las secciones navegables (Consultas, Exámenes, Tratamientos, Vacunas, Crecimiento, Documentos)
 
-## Pendientes P0 (bloquean cierre de M4)
+## Pendientes P0 (bloquean cierre de M5)
 
-- [ ] M4-02 — Patrones de alimentación (intervalos promedio, próxima alimentación probable)
-- [ ] M4-03 — Motor de prioridades (Centro de Prioridades — sección 55 del master doc)
-- [ ] M4-04 — Resumen diario basado en reglas determinísticas (sección 34)
-- [ ] M4-05 — Conectar predicciones reales a la tarjeta "Próximo" de `/today` (hoy usa el empty state de M3)
+- [ ] M5-02 — Consultas: CRUD completo con estados (programada/realizada/cancelada/reprogramada), indicaciones, archivos asociados
+- [ ] M5-03 — Exámenes: ciclo solicitado→programado→realizado→resultado cargado→revisado
+- [ ] M5-04 — Tratamientos + administración de medicamentos (UI "Día X de Y", cumplimiento) — dosis solo si fue confirmada, nunca calculada (docs/AI_SAFETY.md)
+- [ ] M5-05 — Vacunas (registro, próxima dosis)
+- [ ] M5-06 — Crecimiento: registro + gráficas históricas (peso/talla/PC)
+- [ ] M5-07 — Documentos: metadatos, tipos, hash, hasta aquí sin IA (extracción real es M6)
+- [ ] M5-08 — Preguntas para el profesional (`+ Preguntar en próxima consulta`)
 
 ## Pendientes P1
 
 - [ ] M3-P1-a — Timestamps editables / registro retroactivo (backfill) en sueño y alimentación — hoy los formularios solo registran "ahora mismo"
 - [ ] M3-P1-b — Favoritos/uso frecuente en el registro rápido
-- [ ] M5 completo — ver desglose abajo
+- [ ] M4-P1-a — Superficie de UI para `buildDailySummary` (`src/domain/summary/daily-summary.ts`) — el motor existe y está testeado, pero hoy nada lo renderiza; Today ya cubre el caso de uso en tiempo real, un "resumen diario" dedicado (para compartir/exportar) encaja mejor junto a M10 (Reportes) o como pantalla propia en M5
+- [ ] M6 completo — ver desglose abajo
 
 ## Pendientes P2
 
@@ -79,6 +83,16 @@
 - [x] `playwright.config.ts`: workers limitados a 4 + 1 reintento local (mitiga flakiness de webkit bajo contención de recursos, ver `docs/RISKS.md`)
 - [x] Verificación manual en navegador real: registrar sueño (con undo), ver banner activo en Today, finalizar sueño, ver todo reflejado en Historia con filtros funcionando
 - [x] `npm run quality -- --e2e` PASS completo tras M3 (12/12 E2E en chromium + mobile-safari) — 2026-08-10
+- [x] M4-01 — Motor de predicción de sueño (`src/domain/prediction/sleep.ts`): ventanas de vigilia medianas, duración típica por tipo (siesta/nocturno) para predecir hora de despertar cuando hay sesión activa, confidence + dataLevel + explicación, descarta huecos absurdos (>18h) y predicciones obsoletas
+- [x] M4-02 — Patrones de alimentación (`src/domain/prediction/feeding.ts`): intervalo mediano entre tomas, misma disciplina de descarte de huecos/obsolescencia
+- [x] `src/domain/prediction/stats.ts`: mediana, rango intercuartílico y confidence compartidos — testeados aparte (14 tests)
+- [x] M4-03 — Motor de prioridades (`src/domain/priority/priority-engine.ts`, sección 55): urgencia + peso por fuente médica + peso por vencimiento + prioridad declarada, con `userPinnedWeight`/`notificationFatiguePenalty` explícitamente en 0 hasta M7/M8 (documentado en el código, no fingido)
+- [x] M4-04 — Resumen diario determinístico (`src/domain/summary/daily-summary.ts`) que separa Registrado/Indicado/Estimado — motor listo y testeado; superficie de UI dedicada queda pendiente (ver Pendientes P1)
+- [x] M4-05 — `/today` conectado a datos reales: tarjeta "Próximo" muestra la predicción de sueño real con badge "Estimado"; "Última alimentación" muestra la predicción de próxima toma; "Importante hoy" muestra los recordatorios reales priorizados con etiqueta "Indicado" cuando vienen de una fuente médica y píldora de urgencia (Ahora/Hoy/Próximo/Vencido)
+- [x] Fixture demo enriquecido (`scripts/seed-demo.mjs`): más sesiones de sueño/alimentación para que las predicciones tengan datos suficientes desde el primer uso de "Usar datos demo"
+- [x] 24 tests unitarios nuevos para los motores de M4 (stats, sleep, feeding, priority, daily-summary) — 69 tests totales en el proyecto
+- [x] Verificación manual en navegador real: "Próximo" muestra "Siesta estimada: 12:36 p.m. – 01:06 p.m." con badge morado "Estimado" y confianza calculada; "Importante hoy" muestra "Realizar hemograma" (Indicado, Hoy) y "Registrar peso semanalmente" (Indicado, Próximo) desde los recordatorios reales del fixture
+- [x] `npm run quality -- --e2e` PASS completo tras M4 — 2026-08-10
 
 ## Bloqueos externos
 
@@ -147,12 +161,19 @@ M0-13). Verificaciones manuales registradas arriba en "Terminadas"._
 > backfill con fecha/hora editable queda como P1 explícito, no
 > silencioso.
 
-### M4 — Inteligencia local
+### M4 — Inteligencia local ✅ (cerrado 2026-08-10)
 
-- [ ] Motor de predicción de sueño (`src/domain/prediction/sleep.ts`) determinístico, con tests
-- [ ] Patrones de alimentación
-- [ ] Motor de prioridades (Centro de Prioridades)
-- [ ] Resumen diario basado en reglas
+- [x] Motor de predicción de sueño (`src/domain/prediction/sleep.ts`) determinístico, con tests
+- [x] Patrones de alimentación
+- [x] Motor de prioridades (Centro de Prioridades)
+- [x] Resumen diario basado en reglas (motor listo; UI dedicada pendiente, ver nota de alcance)
+
+> Nota de alcance M4: todos los motores son deterministas/estadísticos
+> (nunca LLM) y están conectados a `/today` con datos reales. El
+> "resumen diario" (`daily-summary.ts`) está implementado y testeado
+> pero sin una pantalla propia todavía — Today ya cumple la función en
+> tiempo real; una vista de resumen dedicada (para compartir/exportar)
+> se hace junto a M10 (Reportes) para no duplicar UI.
 
 ### M5 — Salud
 

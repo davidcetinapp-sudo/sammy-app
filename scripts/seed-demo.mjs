@@ -64,7 +64,19 @@ const sleepSessions = [
     ...babyScoped("demo_sleep_night"),
     kind: "night",
     startedAt: hoursAgo(11),
-    endedAt: hoursAgo(3.5),
+    endedAt: hoursAgo(8),
+  },
+  {
+    ...babyScoped("demo_sleep_nap0"),
+    kind: "nap",
+    startedAt: hoursAgo(7),
+    endedAt: hoursAgo(6.3),
+  },
+  {
+    ...babyScoped("demo_sleep_nap_mid"),
+    kind: "nap",
+    startedAt: hoursAgo(5),
+    endedAt: hoursAgo(4.3),
   },
   {
     ...babyScoped("demo_sleep_nap1"),
@@ -75,6 +87,14 @@ const sleepSessions = [
 ];
 
 const feedingSessions = [
+  {
+    ...babyScoped("demo_feeding_0"),
+    method: "bottle",
+    bottleContent: "formula",
+    amountMl: 100,
+    startedAt: hoursAgo(8),
+    endedAt: hoursAgo(7.9),
+  },
   {
     ...babyScoped("demo_feeding_1"),
     method: "breastfeeding",

@@ -2,26 +2,34 @@
 
 import Link from "next/link";
 import Image from "next/image";
-import { Bell, Menu, Moon } from "lucide-react";
+import { Bell, Menu, Moon, Sparkles } from "lucide-react";
 import { usePrimaryBaby } from "@/features/baby/use-primary-baby";
 import { useTimeline } from "@/features/history/use-timeline";
 import { useActiveSleepSession } from "@/features/sleep/use-active-sleep-session";
+import { useSleepPrediction } from "@/features/prediction/use-sleep-prediction";
+import { useFeedingPrediction } from "@/features/prediction/use-feeding-prediction";
+import { usePrioritizedReminders } from "@/features/priority/use-prioritized-reminders";
 import { formatAge, greetingForNow } from "@/lib/age";
 import { computeTodayStats } from "@/domain/timeline/today-stats";
 import type { TimelineItem } from "@/domain/timeline/types";
+import type { PrioritizedItem, UrgencyBucket } from "@/domain/priority/priority-engine";
+import { cn } from "@/lib/cn";
 
 /**
  * Home / Hoy (sección 10 del master doc). Responde: ¿cómo está el
- * bebé?, ¿qué necesita después?, ¿qué debo recordar? "Próximo"
- * (predicción real de sueño/alimentación) llega en M4 — hoy muestra la
- * última alimentación registrada y la sesión de sueño activa, que ya
- * son datos reales, no estimaciones. "Importante hoy" sigue vacío
- * hasta M5 (Salud).
+ * bebé?, ¿qué necesita después?, ¿qué debo recordar? "Próximo" usa el
+ * motor de predicción real (M4, `src/domain/prediction/`) — nunca se
+ * presenta como indicación médica, siempre etiquetado "Estimado".
+ * "Importante hoy" usa el motor de prioridades sobre recordatorios
+ * reales.
  */
 export default function TodayPage() {
   const baby = usePrimaryBaby();
   const items = useTimeline(baby?.id);
   const activeSleep = useActiveSleepSession(baby?.id);
+  const sleepPrediction = useSleepPrediction(baby?.id, activeSleep);
+  const feedingPrediction = useFeedingPrediction(baby?.id);
+  const priorities = usePrioritizedReminders(baby?.id);
 
   if (baby === undefined) {
     return <TodaySkeleton />;
@@ -105,10 +113,27 @@ export default function TodayPage() {
             </p>
           </div>
         </Link>
+      ) : sleepPrediction ? (
+        <section className="bg-surface shadow-sammy rounded-lg p-4">
+          <div className="mb-1 flex items-center justify-between">
+            <p className="text-text-secondary text-sm font-semibold">Próximo</p>
+            <EstimatedBadge />
+          </div>
+          <p className="text-text-primary text-lg font-bold">
+            {sleepPrediction.kind === "wake_up"
+              ? "Despertar estimado"
+              : "Siesta estimada"}
+            : {formatTimeRange(sleepPrediction.windowStart, sleepPrediction.windowEnd)}
+          </p>
+          <p className="text-text-secondary text-xs">
+            {sleepPrediction.explanation} · confianza{" "}
+            {Math.round(sleepPrediction.confidence * 100)}%
+          </p>
+        </section>
       ) : (
         <EmptySection
           title="Próximo"
-          description="Cuando registres varios sueños, SAMMY estimará el próximo evento probable (M4)."
+          description="Cuando registres varios sueños, SAMMY estimará el próximo evento probable."
           href="/register/sleep"
           cta="Registrar sueño"
         />
@@ -120,6 +145,16 @@ export default function TodayPage() {
           <p className="text-text-primary text-lg font-bold">
             {relativeTime(lastFeeding.at)}
           </p>
+          {feedingPrediction ? (
+            <p className="text-text-secondary text-xs">
+              Próxima probable:{" "}
+              {new Date(feedingPrediction.windowStart).toLocaleTimeString("es-CO", {
+                hour: "2-digit",
+                minute: "2-digit",
+              })}{" "}
+              <span className="text-purple">(Estimado)</span>
+            </p>
+          ) : null}
           <Link href="/register/feeding" className="text-teal text-sm font-semibold">
             Registrar otra →
           </Link>
@@ -133,12 +168,7 @@ export default function TodayPage() {
         />
       )}
 
-      <EmptySection
-        title="Importante hoy"
-        description="Los pendientes de salud y tratamientos aparecerán aquí en cuanto los agregues."
-        href="/health"
-        cta="Ir a Salud"
-      />
+      <ImportantTodaySection priorities={priorities} />
 
       <section className="bg-surface shadow-sammy rounded-lg p-4">
         <div className="mb-3 flex items-center justify-between">
@@ -168,6 +198,93 @@ export default function TodayPage() {
       </section>
     </div>
   );
+}
+
+function ImportantTodaySection({
+  priorities,
+}: {
+  priorities: PrioritizedItem[] | undefined;
+}) {
+  if (priorities === undefined) {
+    return (
+      <div
+        className="bg-surface-muted h-20 animate-pulse rounded-lg motion-reduce:animate-none"
+        aria-busy="true"
+      />
+    );
+  }
+
+  if (priorities.length === 0) {
+    return (
+      <EmptySection
+        title="Importante hoy"
+        description="Los pendientes de salud y recordatorios aparecerán aquí en cuanto los agregues."
+        href="/health"
+        cta="Ir a Salud"
+      />
+    );
+  }
+
+  return (
+    <section className="bg-surface shadow-sammy rounded-lg p-4">
+      <h2 className="text-text-primary mb-2 text-base font-bold">Importante hoy</h2>
+      <ul className="divide-border flex flex-col divide-y">
+        {priorities.slice(0, 4).map((item) => (
+          <li key={item.id} className="flex items-center justify-between gap-3 py-2.5">
+            <div className="min-w-0">
+              <p className="text-text-primary truncate font-semibold">{item.title}</p>
+              {item.hasMedicalSource ? (
+                <p className="text-amber text-xs">Indicado</p>
+              ) : null}
+            </div>
+            <UrgencyPill bucket={item.urgencyBucket} />
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+const URGENCY_LABEL: Record<UrgencyBucket, string> = {
+  now: "Ahora",
+  today: "Hoy",
+  upcoming: "Próximo",
+  overdue: "Vencido",
+};
+
+const URGENCY_CLASSES: Record<UrgencyBucket, string> = {
+  now: "bg-coral/15 text-coral",
+  today: "bg-amber/15 text-amber",
+  upcoming: "bg-surface-muted text-text-secondary",
+  overdue: "bg-coral/20 text-coral",
+};
+
+function UrgencyPill({ bucket }: { bucket: UrgencyBucket }) {
+  return (
+    <span
+      className={cn(
+        "rounded-pill shrink-0 px-2.5 py-1 text-xs font-bold",
+        URGENCY_CLASSES[bucket],
+      )}
+    >
+      {URGENCY_LABEL[bucket]}
+    </span>
+  );
+}
+
+function EstimatedBadge() {
+  return (
+    <span className="rounded-pill bg-purple/15 text-purple flex items-center gap-1 px-2 py-0.5 text-xs font-bold">
+      <Sparkles className="h-3 w-3" /> Estimado
+    </span>
+  );
+}
+
+function formatTimeRange(startIso: string, endIso: string): string {
+  const opts: Intl.DateTimeFormatOptions = { hour: "2-digit", minute: "2-digit" };
+  const start = new Date(startIso).toLocaleTimeString("es-CO", opts);
+  const end = new Date(endIso).toLocaleTimeString("es-CO", opts);
+  return `${start} – ${end}`;
 }
 
 function latestOfKind(

@@ -66,3 +66,5 @@ una tarea que cierra milestone o antes de un release.
 <!-- quality-gate-run --> 2026-08-10T16:48:48.842Z | FAIL | format:check:ok | lint:ok | typecheck:ok | test:ok | test:integration:ok | test:e2e:fail
 
 <!-- quality-gate-run --> 2026-08-10T16:51:15.523Z | PASS | format:check:ok | lint:ok | typecheck:ok | test:ok | test:integration:ok | test:e2e:ok | build:ok
+
+<!-- quality-gate-run --> 2026-08-10T17:07:40.290Z | PASS | format:check:ok | lint:ok | typecheck:ok | test:ok | test:integration:ok | test:e2e:ok | build:ok

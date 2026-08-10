@@ -1,0 +1,16 @@
+{
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node scripts/stop-hook.mjs",
+            "timeout": 30,
+            "statusMessage": "Verificando stop gate de SAMMY (docs/PROGRESS.md)..."
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,37 @@
+rules_version = '2';
+
+// SAMMY — Reglas de Firestore.
+// Principio: deny by default. Un usuario solo accede a datos de una
+// familia donde tiene caregiverMembership activa, y solo a lo que su
+// rol/permiso granular autoriza. Ver docs/SECURITY.md y docs/DATA_MODEL.md.
+//
+// ESTADO: placeholder de M0. Estas reglas son intencionalmente
+// restrictivas (deny-all salvo lectura/escritura del propio usuario en
+// `users/{uid}`) hasta que M5/M8/M11 implementen membership real y las
+// pruebas de docs/QA.md contra el Firebase Emulator. No relajar estas
+// reglas sin agregar el test correspondiente en tests/security/.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isSelf(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    // Perfil de usuario: solo el propio usuario lo lee/escribe.
+    match /users/{userId} {
+      allow read, write: if isSelf(userId);
+    }
+
+    // Todo lo demás queda bloqueado hasta implementar la validación de
+    // caregiverMembership por familia (M5/M8). No usar
+    // "allow read, write: if true" bajo ninguna circunstancia.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

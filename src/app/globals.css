@@ -1,0 +1,150 @@
+@import "tailwindcss";
+
+/*
+ * SAMMY Design Tokens
+ * Fuente: Notas/1. LOGOTIPO DEFINITIVO DE SAMMY..png (paleta oficial),
+ *         Notas/2. INTERFAZ VISUAL EN MODO CLARO..png,
+ *         Notas/3. INTERFAZ VISUAL EN MODO OSCURO..png
+ * Documentado en docs/DESIGN_SYSTEM.md — no dupliques estilos por modo,
+ * todo debe resolverse mediante estas variables.
+ */
+
+:root {
+  /* Paleta de marca (oficial, ver Notas/1.) */
+  --sammy-teal: #34b6b0;
+  --sammy-amber: #ffc247;
+  --sammy-purple: #8e7be6;
+  --sammy-blue: #509cec;
+  --sammy-green: #7cc56b;
+  --sammy-coral: #ff707d;
+  --sammy-cream: #fff2e0;
+
+  /* Escala navy (texto en claro, fondo en oscuro) */
+  --sammy-navy-950: #0b1440;
+  --sammy-navy-800: #1c2b5c;
+  --sammy-navy-600: #4b5573;
+  --sammy-navy-400: #7c86a3;
+
+  /* Modo claro */
+  --color-bg: #fffbf3;
+  --color-surface: #ffffff;
+  --color-surface-muted: #fff6e8;
+  --color-text-primary: var(--sammy-navy-950);
+  --color-text-secondary: var(--sammy-navy-600);
+  --color-text-inverse: #fffbf3;
+  --color-border: #ece3d3;
+  --color-shadow: 220 60% 20%;
+
+  /* Acentos (idénticos en claro; dark los reintensifica) */
+  --color-accent-teal: var(--sammy-teal);
+  --color-accent-amber: var(--sammy-amber);
+  --color-accent-purple: var(--sammy-purple);
+  --color-accent-blue: var(--sammy-blue);
+  --color-accent-green: var(--sammy-green);
+  --color-accent-coral: var(--sammy-coral);
+
+  /* Semántica de procedencia del dato (sección 3 del master doc) */
+  --color-provenance-registered: var(--sammy-teal);
+  --color-provenance-indicated: var(--sammy-amber);
+  --color-provenance-estimated: var(--sammy-purple);
+
+  --radius-sm: 0.625rem;
+  --radius-md: 1rem;
+  --radius-lg: 1.5rem;
+  --radius-pill: 999px;
+}
+
+.dark {
+  --color-bg: #060f1e;
+  --color-surface: #0f1d33;
+  --color-surface-muted: #16273f;
+  --color-text-primary: #f5f1e8;
+  --color-text-secondary: #a9b4cc;
+  --color-text-inverse: #0b1440;
+  --color-border: rgba(255, 255, 255, 0.08);
+  --color-shadow: 220 80% 2%;
+
+  /* Acentos más vivos sobre navy profundo */
+  --color-accent-teal: #3dd6ce;
+  --color-accent-amber: #ffca5c;
+  --color-accent-purple: #a594ff;
+  --color-accent-blue: #6cb1f5;
+  --color-accent-green: #8ed67d;
+  --color-accent-coral: #ff8a95;
+}
+
+@theme inline {
+  --color-background: var(--color-bg);
+  --color-foreground: var(--color-text-primary);
+
+  --color-surface: var(--color-surface);
+  --color-surface-muted: var(--color-surface-muted);
+  --color-text-primary: var(--color-text-primary);
+  --color-text-secondary: var(--color-text-secondary);
+  --color-text-inverse: var(--color-text-inverse);
+  --color-border: var(--color-border);
+
+  --color-teal: var(--color-accent-teal);
+  --color-amber: var(--color-accent-amber);
+  --color-purple: var(--color-accent-purple);
+  --color-blue: var(--color-accent-blue);
+  --color-green: var(--color-accent-green);
+  --color-coral: var(--color-accent-coral);
+  --color-cream: var(--sammy-cream);
+
+  --color-registered: var(--color-provenance-registered);
+  --color-indicated: var(--color-provenance-indicated);
+  --color-estimated: var(--color-provenance-estimated);
+
+  --radius-sammy-sm: var(--radius-sm);
+  --radius-sammy-md: var(--radius-md);
+  --radius-sammy-lg: var(--radius-lg);
+  --radius-sammy-pill: var(--radius-pill);
+
+  --font-sans: var(--font-nunito);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --color-bg: #060f1e;
+  }
+}
+
+* {
+  border-color: var(--color-border);
+}
+
+html {
+  color-scheme: light;
+}
+
+html.dark {
+  color-scheme: dark;
+}
+
+body {
+  background: var(--color-bg);
+  color: var(--color-text-primary);
+  font-family: var(--font-nunito), "Nunito", system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  min-height: 100dvh;
+}
+
+/* Sombra cálida y discreta, coherente con el estilo de tarjetas de las
+   referencias (nunca sombra dura/negra). */
+.shadow-sammy {
+  box-shadow:
+    0 1px 2px hsl(var(--color-shadow) / 0.06),
+    0 8px 24px -8px hsl(var(--color-shadow) / 0.16);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}

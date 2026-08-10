@@ -1,20 +1,61 @@
-node_modules/
-.next/
-out/
-dist/
-build/
+# See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
+
+# dependencies
+/node_modules
+/.pnp
+.pnp.*
+.yarn/*
+!.yarn/patches
+!.yarn/plugins
+!.yarn/releases
+!.yarn/versions
+
+# testing
+/coverage
+/playwright-report
+/test-results
+
+# next.js
+/.next/
+/out/
+
+# production
+/build
+
+# misc
+.DS_Store
+*.pem
+
+# debug
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+.eslintcache
+
+# env files — SAMMY nunca hardcodea secretos (docs/SECURITY.md).
+# .env.example SÍ se versiona como plantilla.
 .env
 .env.local
-.env*.local
-*.log
-npm-debug.log*
-.DS_Store
-Thumbs.db
-coverage/
-playwright-report/
-test-results/
+.env.*.local
+!.env.example
+
+# vercel
 .vercel
+
+# firebase
 .firebase/
 firebase-debug.log
+.runtimeconfig.json
+
+# typescript
 *.tsbuildinfo
-.eslintcache
+next-env.d.ts
+
+# PWA — generado por Serwist en build (next.config.ts), no versionar.
+/public/sw.js
+/public/sw.js.map
+/public/swe-worker*.js
+
+# Seed demo — regenerable con `npm run seed:demo` (scripts/seed-demo.mjs).
+/src/db/seed/demo-fixture.json

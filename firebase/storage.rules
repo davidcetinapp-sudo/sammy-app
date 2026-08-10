@@ -1,0 +1,16 @@
+rules_version = '2';
+
+// SAMMY — Reglas de Cloud Storage.
+// Aislamiento por familia/bebé: docs/{familyId}/{babyId}/... Deny by
+// default hasta implementar validación real de membership (M5/M8).
+// ESTADO: placeholder de M0. Storage además puede requerir un plan con
+// facturación habilitada — la app funciona sin esto vía
+// LocalFileProvider (docs/SECURITY.md, docs/ARCHITECTURE.md).
+
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

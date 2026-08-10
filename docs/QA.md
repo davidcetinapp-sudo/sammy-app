@@ -1,0 +1,50 @@
+# SAMMY — QA
+
+## Estrategia de pruebas
+
+- **Unit** (Vitest): motores predictivos, motor de prioridad, parsing,
+  fechas/unidades, validación de schemas Zod, lógica de sincronización
+  pura.
+- **Component** (Testing Library): componentes críticos de UI
+  (formularios de registro, tarjetas con procedencia de dato, nav).
+- **Integration** (Vitest + fake-indexeddb): repositorios, Dexie,
+  proveedor de IA mock, reglas de permisos.
+- **E2E** (Playwright): onboarding, registrar/finalizar sueño,
+  alimentación, pañal, consulta, documento con IA mock, confirmar
+  indicación, crear recordatorio, offline/reconnect, dark mode, cambio
+  de cuidador, PDF.
+- **Security**: Firebase Emulator + tests de reglas Firestore/Storage
+  cuando el proyecto Firebase esté configurado.
+
+## Cómo correr
+
+```bash
+npm run test              # unit + component
+npm run test:integration  # integración
+npm run test:e2e          # Playwright (build + serve en :4173)
+npm run quality            # gate completo, ver scripts/quality-gate.mjs
+```
+
+## Registro de quality gates
+
+| Fecha      | Commit       | lint | typecheck | test              | integration | e2e | build | Resultado                    |
+| ---------- | ------------ | ---- | --------- | ----------------- | ----------- | --- | ----- | ---------------------------- |
+| 2026-08-10 | (M0 inicial) | ✅   | ✅        | — (sin tests aún) | —           | —   | ✅    | M0 parcial — ver PROGRESS.md |
+
+Este documento se actualiza cada vez que corre `npm run quality` sobre
+una tarea que cierra milestone o antes de un release.
+
+## Cobertura mínima esperada por milestone
+
+- M2 (offline core): repositorios y cola de sync con integration
+  tests que cubran los 5 escenarios de `docs/OFFLINE_SYNC.md`.
+- M4 (inteligencia local): 100% de branches del motor de predicción y
+  del motor de prioridad cubiertos por unit tests (son lógica pura).
+- M6 (IA médica): tests adversariales del extractor + flujo de
+  confirmación E2E con mock.
+- M11 (hardening): E2E completo, reglas de seguridad con emulator,
+  auditoría de accesibilidad, QA visual claro/oscuro de cada pantalla.
+
+<!-- quality-gate-run --> 2026-08-10T15:30:49.510Z | FAIL | format:check:fail
+
+<!-- quality-gate-run --> 2026-08-10T15:32:24.290Z | PASS | format:check:ok | lint:ok | typecheck:ok | test:ok | test:integration:ok | build:ok

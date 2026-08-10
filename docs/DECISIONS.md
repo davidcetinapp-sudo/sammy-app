@@ -109,3 +109,41 @@ forma (píldora redondeada, `+` circular), no en ilustración de
 dinosaurio. Si el usuario provee mascotas dedicadas para nav en el
 futuro, reemplazar `src/components/nav/bottom-nav.tsx` sin cambiar su
 API pública.
+
+## ADR-007 — Fábrica genérica de repositorios en vez de 20 módulos duplicados
+Fecha: 2026-08-10
+Estado: Aceptada
+Contexto: `docs/DATA_MODEL.md` define ~20 entidades que comparten el
+mismo `SyncEnvelope` y el mismo patrón CRUD (crear con envelope,
+actualizar con bump de versión, tombstone en vez de hard-delete,
+encolar en `syncQueue`).
+Decisión: `src/db/repositories/create-repository.ts` genera ese CRUD
+una sola vez (`createRepository<T>(tableName, getTable)`); cada
+repositorio concreto (`sleep-repository.ts`, etc.) es un archivo
+pequeño que instancia la fábrica y añade solo las queries de dominio
+específicas (ej. `getActiveSleepSession`).
+Alternativas: escribir cada repositorio a mano — más "explícito" pero
+20 copias del mismo bug potencial (ej. olvidar el tombstone) son peor
+que una fábrica bien probada una vez (`sync-queue.test.ts`,
+`family-repository.test.ts`).
+Consecuencias: cualquier cambio al contrato offline-first (ej. nuevo
+campo en el envelope) se hace en un solo lugar. La UI sigue sin
+importar Dexie directamente — solo los módulos de `src/db/repositories/`
+y `src/db/seed/` (ver ADR-008) tienen ese permiso.
+
+## ADR-008 — Seed demo carga vía Dexie directo, no vía repositorios
+Fecha: 2026-08-10
+Estado: Aceptada
+Contexto: `scripts/seed-demo.mjs` genera un fixture JSON con
+`SyncEnvelope` completo y relaciones (`babyId`, `sourceId`) ya
+resueltas entre entidades demo.
+Decisión: `src/db/seed/load-demo-fixture.ts` escribe el fixture
+directo a Dexie (`bulkPut`) en vez de llamar a
+`createRepository().create()`, que generaría ids nuevos y rompería las
+relaciones entre entidades del fixture. No encola nada en `syncQueue`
+— los datos demo son de exploración local; ediciones posteriores del
+usuario sí pasan por el flujo normal de repositorios.
+Consecuencias: `src/db/seed/` es, junto a `src/db/repositories/`, la
+única capa autorizada a importar `@/db/client` directamente — se
+documenta explícitamente para que `backend-security`/`offline-sync`
+(subagentes) no lo marquen como violación al revisar.

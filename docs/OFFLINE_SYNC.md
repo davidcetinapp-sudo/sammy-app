@@ -54,6 +54,35 @@ sincronizado salvo cuando decide mostrarlo.
 - Error de red a mitad de cola → reintento sin duplicar.
 - Token expirado durante sync → re-auth sin perder la cola pendiente.
 
+## Estado de implementación (M2)
+
+- `src/db/schema.ts` — esquema Dexie completo (v1 families/babies, v2
+  resto de entidades + `syncQueue`), migraciones incrementales.
+- `src/db/repositories/create-repository.ts` — fábrica genérica de
+  repositorios (create/get/list/update/remove con tombstone) usada por
+  todos los repositorios concretos (`family-`, `baby-`, `sleep-`,
+  `feeding-`, `diaper-`, `pumping-`, `symptom-`, `growth-`,
+  `consultation-`, `exam-`, `reminder-repository.ts`).
+- `src/sync/queue-repository.ts` — CRUD de la tabla `syncQueue`.
+- `src/sync/backoff.ts` — backoff exponencial puro (base 2s, techo 5min).
+- `src/sync/transport.ts` — interfaz `SyncTransport` +
+  `localOnlyTransport` (activo, sin backend) y `firestoreTransport`
+  (placeholder — **no implementado todavía**, ver bloqueo externo en
+  `docs/PROGRESS.md`). `isSyncAvailable()` es `false` hasta que
+  `firestoreTransport` tenga una implementación real.
+- `src/sync/process-queue.ts` — drena la cola respetando backoff;
+  no-op mientras `isSyncAvailable()` sea `false` (no marca nada como
+  error por falta de backend).
+- `src/components/pwa/sync-manager.tsx` + `src/hooks/use-online-status.ts`
+  — dispara un barrido de la cola al reconectar.
+- Escenarios de `docs/OFFLINE_SYNC.md` cubiertos por test: crear
+  offline→pending en cola (`family-repository.test.ts`), sync exitoso,
+  error de red con backoff respetado, fallo permanente sin reintentos
+  infinitos (`sync-queue.test.ts`). **Pendientes hasta que exista
+  `firestoreTransport` real**: conflicto multi-dispositivo y token
+  expirado — no se pueden probar de verdad contra un transport que no
+  habla con ningún backend.
+
 ## Qué NO hace el Service Worker
 
 El precache de Serwist (`src/app/sw.ts`) cubre el shell estático de la

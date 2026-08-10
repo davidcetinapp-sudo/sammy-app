@@ -3,6 +3,7 @@ import { Nunito } from "next/font/google";
 import "./globals.css";
 import { ThemeProvider } from "@/components/theme-provider";
 import { RegisterServiceWorker } from "@/components/pwa/register-service-worker";
+import { SyncManager } from "@/components/pwa/sync-manager";
 import { AuthProvider } from "@/features/auth/auth-context";
 
 // Nunito es la fuente web-safe más cercana a "Nunito Rounded" indicada en
@@ -58,6 +59,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <ThemeProvider>
           <AuthProvider>
             <RegisterServiceWorker />
+            <SyncManager />
             {children}
           </AuthProvider>
         </ThemeProvider>

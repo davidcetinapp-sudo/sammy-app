@@ -7,6 +7,7 @@ import { useTheme } from "next-themes";
 import { useAuth } from "@/features/auth/auth-context";
 import { createFamily } from "@/db/repositories/family-repository";
 import { createBaby } from "@/db/repositories/baby-repository";
+import { loadDemoFixture } from "@/db/seed/load-demo-fixture";
 import { isFirebaseConfigured } from "@/lib/firebase/config";
 import { cn } from "@/lib/cn";
 import type { BabyRecord } from "@/db/schema";
@@ -53,6 +54,7 @@ export function OnboardingWizard() {
   const { setTheme } = useTheme();
   const [step, setStep] = useState(0);
   const [submitting, setSubmitting] = useState(false);
+  const [demoLoading, setDemoLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [data, setData] = useState<WizardData>({
     babyName: "",
@@ -99,12 +101,32 @@ export function OnboardingWizard() {
     }
   }
 
+  async function handleUseDemoData() {
+    setDemoLoading(true);
+    setError(null);
+    try {
+      await loadDemoFixture();
+      router.push("/today");
+    } catch (e) {
+      setError("No pudimos cargar los datos demo en este dispositivo. Intenta de nuevo.");
+      console.error("[sammy] failed to load demo fixture", e);
+      setDemoLoading(false);
+    }
+  }
+
   return (
     <main className="bg-background flex min-h-dvh flex-col px-6 py-8">
       {step > 0 ? <StepProgress current={step} total={STEP_COUNT} /> : null}
 
       <div className="flex flex-1 flex-col justify-center">
-        {step === 0 && <WelcomeStep onNext={() => setStep(1)} />}
+        {step === 0 && (
+          <WelcomeStep
+            onNext={() => setStep(1)}
+            onUseDemoData={handleUseDemoData}
+            demoLoading={demoLoading}
+            error={error}
+          />
+        )}
 
         {step === 1 && (
           <BabyStep
@@ -165,7 +187,17 @@ function StepProgress({ current, total }: { current: number; total: number }) {
   );
 }
 
-function WelcomeStep({ onNext }: { onNext: () => void }) {
+function WelcomeStep({
+  onNext,
+  onUseDemoData,
+  demoLoading,
+  error,
+}: {
+  onNext: () => void;
+  onUseDemoData: () => void;
+  demoLoading: boolean;
+  error: string | null;
+}) {
   return (
     <div className="flex flex-col items-center gap-6 text-center">
       <Image
@@ -187,6 +219,15 @@ function WelcomeStep({ onNext }: { onNext: () => void }) {
       >
         Comenzar
       </button>
+      <button
+        type="button"
+        onClick={onUseDemoData}
+        disabled={demoLoading}
+        className="text-teal text-sm font-semibold disabled:opacity-60"
+      >
+        {demoLoading ? "Cargando datos demo…" : "Usar datos demo (Samuel) para explorar"}
+      </button>
+      {error ? <p className="text-coral text-sm font-semibold">{error}</p> : null}
       <p className="text-text-secondary text-xs">
         {isFirebaseConfigured()
           ? "Tu cuenta se sincronizará en la nube."

@@ -14,7 +14,8 @@ Al revisar:
    (`id, createdAt, updatedAt, createdBy, deviceId, syncStatus,
 version, deletedAt?`).
 2. La UI nunca debe importar Dexie directamente — solo a través de
-   `src/db/repositories/*`.
+   `src/db/repositories/*` (o `src/db/seed/load-demo-fixture.ts`, la
+   única excepción documentada en ADR-008).
 3. Verifica idempotencia de operaciones encoladas (reintentar no debe
    duplicar).
 4. Verifica que el borrado use tombstones (`deletedAt`), nunca hard

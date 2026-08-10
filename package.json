@@ -3,7 +3,10 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
+    "postinstall": "node scripts/seed-demo.mjs",
+    "predev": "node scripts/seed-demo.mjs",
     "dev": "next dev --webpack",
+    "prebuild": "node scripts/seed-demo.mjs",
     "build": "next build --webpack",
     "start": "next start",
     "lint": "eslint .",

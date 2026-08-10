@@ -5,27 +5,28 @@
 
 ## Milestone actual
 
-**M2 — Core offline** (M1 cerrado; ver "Terminadas")
+**M3 — Rutina** (M2 cerrado; ver "Terminadas")
 
 ## En curso
 
-- [ ] M2-01 — Esquema Dexie completo (`src/db/schema.ts`) por entidad de `docs/DATA_MODEL.md`
+- [ ] M3-01 — Today real: reemplazar los 3 `EmptySection` estáticos por datos de `sleepSessions`/`feedingSessions`/`reminders` del bebé activo
 
-## Pendientes P0 (bloquean cierre de M2)
+## Pendientes P0 (bloquean cierre de M3)
 
-- [ ] M2-02 — Repositorios (`src/db/repositories/*`) para todas las entidades de rutina/salud, siguiendo el patrón de `family-repository.ts`/`baby-repository.ts`
-- [ ] M2-03 — `syncQueue` con backoff, idempotencia, tombstones (`src/sync/`)
-- [ ] M2-04 — Manejo de estado de red (online/offline) y reconciliación
-- [ ] M2-05 — Expandir `scripts/seed-demo.mjs` con sueño/alimentación/pañales/peso/consulta/recordatorios (sigue usando "Samuel")
+- [ ] M3-02 — Formularios de registro rápido reales para sueño, alimentación, pañal, extracción, síntoma, nota (hoy `/register/[category]` es un placeholder honesto — sección 11)
+- [ ] M3-03 — Iniciar/detener sueño con sesión activa visible (`getActiveSleepSession` ya existe en el repositorio)
+- [ ] M3-04 — Historia/timeline real agrupada por día con filtros, reemplazando el empty state de `/history`
+- [ ] M3-05 — Timestamps editables + undo en registros recientes (sección 11)
 
 ## Pendientes P1
 
-- [ ] M2-06 — Tests de integración de los 5 escenarios de `docs/OFFLINE_SYNC.md` (crear offline→sync, conflicto multi-dispositivo, borrado offline, error de red a mitad de cola, token expirado)
-- [ ] M3 completo — ver desglose abajo
+- [ ] M3-06 — Favoritos/uso frecuente en el registro rápido
+- [ ] M4 completo — ver desglose abajo
 
 ## Pendientes P2
 
 - [ ] Mascotas contextuales faltantes (crecimiento, celebración, calma, noche) — no inventar estilo nuevo sin más referencia
+- [ ] `firestoreTransport` real (`src/sync/transport.ts`) — bloqueado por falta de proyecto Firebase, ver "Bloqueos externos"
 
 ## Terminadas
 
@@ -57,6 +58,15 @@
 - [x] M1-08 — Repositorios iniciales `src/db/repositories/{family,baby}-repository.ts` + `src/db/envelope.ts` (ULID, deviceId) — base que M2 extiende a todas las entidades
 - [x] Verificación manual en navegador real (Chrome, claude-in-chrome): onboarding → Hoy con "Samuel" → Historia/Salud/Perfil/Registrar → modo oscuro fiel a `Notas/3.` → recarga completa conserva perfil y tema (offline-first confirmado)
 - [x] `npm run quality -- --e2e` PASS completo (format, lint, typecheck, unit, integration, E2E ×2 navegadores, build) — 2026-08-10
+- [x] M2-01 — Esquema Dexie v2 completo (`src/db/schema.ts`): 19 entidades de dominio + `syncQueue`, migración incremental desde v1
+- [x] M2-02 — Fábrica de repositorios (`create-repository.ts`, ADR-007) + 11 repositorios concretos (family, baby, sleep, feeding, diaper, pumping, symptom, growth, consultation, exam, reminder)
+- [x] M2-03 — `syncQueue` con backoff exponencial puro (`src/sync/backoff.ts`), idempotencia (delete-on-sync) y tombstones (`deletedAt`, nunca hard-delete) en `src/sync/`
+- [x] M2-04 — `useOnlineStatus` (`useSyncExternalStore`) + `SyncManager` dispara `processSyncQueue()` al reconectar; `isSyncAvailable()` evita marcar "failed" cuando simplemente no hay backend
+- [x] M2-05 — `scripts/seed-demo.mjs` expandido: sueño, alimentación, pañales, peso, consulta pediátrica, examen (hemograma) y recordatorios para "Samuel"; `src/db/seed/load-demo-fixture.ts` (ADR-008) + botón "Usar datos demo" real en onboarding
+- [x] M2-06 — Tests de integración: creación→cola→pending, sync exitoso, error de red con backoff respetado, fallo permanente sin reintento infinito (`sync-queue.test.ts`), CRUD+tombstone+enqueue (`family-repository.test.ts`). Conflicto multi-dispositivo y token expirado quedan documentados como pendientes hasta que exista `firestoreTransport` real (ver Pendientes P2)
+- [x] `predev`/`prebuild`/`postinstall` regeneran el fixture demo automáticamente (el JSON generado no se versiona)
+- [x] Verificación manual en navegador real: "Usar datos demo" desde onboarding → `/today` muestra "Samuel · 4 meses · Día 122" calculado correctamente desde el fixture
+- [x] `npm run quality -- --e2e` PASS completo tras M2 — 2026-08-10
 
 ## Bloqueos externos
 
@@ -96,13 +106,21 @@ M0-13). Verificaciones manuales registradas arriba en "Terminadas"._
 > se documentan como pendientes explícitos de M8 (Familia) en vez de
 > simular una función que no existe (sección 88: `BLOCKED_EXTERNAL`).
 
-### M2 — Core offline
+### M2 — Core offline ✅ (cerrado 2026-08-10)
 
-- [ ] Esquema Dexie completo (`src/db/schema.ts`) por entidad de `docs/DATA_MODEL.md`
-- [ ] Repositorios (`src/db/repositories/*`) que encapsulan Dexie + enqueue de sync
-- [ ] `syncQueue` con backoff, idempotencia, tombstones (`src/sync/`)
-- [ ] Manejo de estado de red (online/offline) y reconciliación
-- [ ] Seed demo con "Samuel" (`scripts/seed-demo.mjs` → fixture JSON cargable en dev)
+- [x] Esquema Dexie completo (`src/db/schema.ts`) por entidad de `docs/DATA_MODEL.md`
+- [x] Repositorios (`src/db/repositories/*`) que encapsulan Dexie + enqueue de sync
+- [x] `syncQueue` con backoff, idempotencia, tombstones (`src/sync/`)
+- [x] Manejo de estado de red (online/offline) y reconciliación
+- [x] Seed demo con "Samuel" (`scripts/seed-demo.mjs` → fixture JSON cargable en dev)
+
+> Nota de alcance M2: `src/sync/transport.ts` define la interfaz y el
+> punto de extensión (`firestoreTransport`), pero no implementa la
+> escritura real a Firestore — no hay proyecto Firebase configurado
+> (bloqueo externo). El resto del pipeline (cola, backoff, idempotencia,
+> reconciliación al reconectar) está completo y probado contra un
+> transport simulado; conectar `firestoreTransport` de verdad es
+> trabajo de M5+ cuando el usuario provea credenciales.
 
 ### M3 — Rutina
 

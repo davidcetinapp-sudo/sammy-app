@@ -1,7 +1,7 @@
 "use client";
 
 import { useLiveQuery } from "dexie-react-hooks";
-import { getDb } from "@/db/client";
+import { getPrimaryBaby } from "@/db/repositories/baby-repository";
 import type { BabyRecord } from "@/db/schema";
 
 /**
@@ -13,8 +13,5 @@ import type { BabyRecord } from "@/db/schema";
  * navega directo por URL).
  */
 export function usePrimaryBaby(): BabyRecord | null | undefined {
-  return useLiveQuery(async () => {
-    const all = await getDb().babies.orderBy("updatedAt").reverse().toArray();
-    return all[0] ?? null;
-  }, []);
+  return useLiveQuery(async () => (await getPrimaryBaby()) ?? null, []);
 }

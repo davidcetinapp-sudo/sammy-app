@@ -1,18 +1,64 @@
 import Dexie, { type EntityTable } from "dexie";
-import { SCHEMA_V1, type BabyRecord, type FamilyRecord } from "./schema";
+import { SCHEMA_V1, SCHEMA_V2 } from "./schema";
+import type {
+  BabyRecord,
+  FamilyRecord,
+  SleepSessionRecord,
+  FeedingSessionRecord,
+  DiaperEventRecord,
+  PumpingSessionRecord,
+  SymptomEventRecord,
+  GrowthMeasurementRecord,
+  ConsultationRecord,
+  MedicalInstructionRecord,
+  TreatmentRecord,
+  MedicationAdministrationRecord,
+  ExamRecord,
+  VaccinationRecord,
+  DocumentRecord,
+  ReminderRecord,
+  QuestionRecord,
+  PredictionRecord,
+  CalmSessionRecord,
+  AchievementRecord,
+  AuditEventRecord,
+  SyncQueueEntry,
+} from "./schema";
 
 /**
  * Instancia única de la base local de SAMMY. Nadie fuera de
- * `src/db/repositories/*` (M2) debería importar esto directamente —
- * ver docs/ARCHITECTURE.md, capa `db/`.
+ * `src/db/repositories/*` y `src/sync/*` debería importar esto
+ * directamente — ver docs/ARCHITECTURE.md, capa `db/`.
  */
 export class SammyDatabase extends Dexie {
   families!: EntityTable<FamilyRecord, "id">;
   babies!: EntityTable<BabyRecord, "id">;
 
+  sleepSessions!: EntityTable<SleepSessionRecord, "id">;
+  feedingSessions!: EntityTable<FeedingSessionRecord, "id">;
+  diaperEvents!: EntityTable<DiaperEventRecord, "id">;
+  pumpingSessions!: EntityTable<PumpingSessionRecord, "id">;
+  symptomEvents!: EntityTable<SymptomEventRecord, "id">;
+  growthMeasurements!: EntityTable<GrowthMeasurementRecord, "id">;
+  consultations!: EntityTable<ConsultationRecord, "id">;
+  medicalInstructions!: EntityTable<MedicalInstructionRecord, "id">;
+  treatments!: EntityTable<TreatmentRecord, "id">;
+  medicationAdministrations!: EntityTable<MedicationAdministrationRecord, "id">;
+  exams!: EntityTable<ExamRecord, "id">;
+  vaccinations!: EntityTable<VaccinationRecord, "id">;
+  documents!: EntityTable<DocumentRecord, "id">;
+  reminders!: EntityTable<ReminderRecord, "id">;
+  questions!: EntityTable<QuestionRecord, "id">;
+  predictions!: EntityTable<PredictionRecord, "id">;
+  calmSessions!: EntityTable<CalmSessionRecord, "id">;
+  achievements!: EntityTable<AchievementRecord, "id">;
+  auditEvents!: EntityTable<AuditEventRecord, "id">;
+  syncQueue!: EntityTable<SyncQueueEntry, "id">;
+
   constructor(name = "sammy-db") {
     super(name);
     this.version(1).stores(SCHEMA_V1);
+    this.version(2).stores(SCHEMA_V2);
   }
 }
 

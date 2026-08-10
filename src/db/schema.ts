@@ -1,12 +1,10 @@
 /**
- * Esquema Dexie de SAMMY — versión inicial (M0).
+ * Esquema Dexie de SAMMY (docs/DATA_MODEL.md).
  *
- * M0 solo declara las tablas base necesarias para probar que la capa
- * IndexedDB funciona de punta a punta (ver tests/integration). El
- * esquema completo de dominio (sleepSessions, feedingSessions, etc.,
- * ver docs/DATA_MODEL.md) se agrega en M2 mediante `db.version(2).stores(...)`
- * — Dexie soporta migraciones incrementales, así que nunca se reescribe
- * una versión ya publicada, solo se añaden nuevas.
+ * v1 (M0): families, babies — suficiente para probar la capa offline.
+ * v2 (M2): resto de entidades de dominio + `syncQueue`. Dexie no
+ * reescribe versiones publicadas, solo añade `db.version(N).stores()`
+ * incrementales (ver `src/db/client.ts`) — nunca edites SCHEMA_V1.
  */
 export interface SyncEnvelope {
   id: string;
@@ -19,6 +17,8 @@ export interface SyncEnvelope {
   deletedAt?: string;
 }
 
+export type BabyStage = "prenatal" | "newborn" | "infant" | "toddler" | "early_childhood";
+
 export interface FamilyRecord extends SyncEnvelope {
   name: string;
 }
@@ -26,7 +26,7 @@ export interface FamilyRecord extends SyncEnvelope {
 export interface BabyRecord extends SyncEnvelope {
   familyId: string;
   name: string;
-  stage: "prenatal" | "newborn" | "infant" | "toddler" | "early_childhood";
+  stage: BabyStage;
   birthDate?: string;
   dueDate?: string;
   timezone: string;
@@ -36,4 +36,261 @@ export interface BabyRecord extends SyncEnvelope {
 export const SCHEMA_V1 = {
   families: "id, updatedAt, syncStatus",
   babies: "id, familyId, updatedAt, syncStatus",
+} as const;
+
+// ---------------------------------------------------------------------------
+// v2 — entidades de dominio (M2)
+// ---------------------------------------------------------------------------
+
+/** Campo transversal de procedencia del dato (docs/PRODUCT.md, sección 3). */
+export type Provenance =
+  | { kind: "registered" }
+  | { kind: "indicated"; sourceDocumentId: string; professional?: string }
+  | { kind: "estimated"; engine: string; confidence: number };
+
+interface BabyScoped extends SyncEnvelope {
+  familyId: string;
+  babyId: string;
+}
+
+export interface SleepSessionRecord extends BabyScoped {
+  kind: "nap" | "night";
+  startedAt: string;
+  endedAt?: string;
+  notes?: string;
+}
+
+export interface FeedingSessionRecord extends BabyScoped {
+  method: "breastfeeding" | "bottle" | "solid";
+  startedAt: string;
+  endedAt?: string;
+  side?: "left" | "right";
+  bottleContent?: "breast_milk" | "formula" | "other";
+  amountMl?: number;
+  food?: string;
+  notes?: string;
+}
+
+export interface DiaperEventRecord extends BabyScoped {
+  occurredAt: string;
+  type: "wet" | "dirty" | "mixed";
+  notes?: string;
+}
+
+export interface PumpingSessionRecord extends BabyScoped {
+  startedAt: string;
+  endedAt?: string;
+  side: "left" | "right" | "both";
+  amountMl?: number;
+  notes?: string;
+}
+
+export interface SymptomEventRecord extends BabyScoped {
+  occurredAt: string;
+  type:
+    | "temperature"
+    | "cough"
+    | "vomit"
+    | "congestion"
+    | "rash"
+    | "unusual_stool"
+    | "unusual_crying"
+    | "accident"
+    | "other";
+  severity?: "mild" | "moderate" | "severe";
+  temperatureC?: number;
+  notes?: string;
+  photoDocumentId?: string;
+}
+
+export interface GrowthMeasurementRecord extends BabyScoped {
+  measuredAt: string;
+  weightKg?: number;
+  lengthCm?: number;
+  headCircumferenceCm?: number;
+  provenance: Provenance;
+}
+
+export type ConsultationStatus = "scheduled" | "completed" | "cancelled" | "rescheduled";
+
+export interface ConsultationRecord extends BabyScoped {
+  scheduledAt: string;
+  specialty?: string;
+  professional?: string;
+  center?: string;
+  reason?: string;
+  notes?: string;
+  conclusions?: string;
+  status: ConsultationStatus;
+  nextConsultationAt?: string;
+}
+
+export interface MedicalInstructionRecord extends BabyScoped {
+  text: string;
+  type: "medication" | "exam" | "follow_up" | "measurement" | "habit" | "other";
+  sourceConsultationId?: string;
+  sourceDocumentId?: string;
+  dueDate?: string;
+  confirmedAt?: string;
+}
+
+export interface TreatmentRecord extends BabyScoped {
+  medicationName: string;
+  instructionText: string;
+  doseText?: string;
+  frequencyText?: string;
+  durationText?: string;
+  startedAt?: string;
+  endedAt?: string;
+  sourceDocumentId?: string;
+  confirmedAt?: string;
+}
+
+export interface MedicationAdministrationRecord extends BabyScoped {
+  treatmentId: string;
+  scheduledAt: string;
+  administeredAt?: string;
+  status: "pending" | "completed" | "skipped";
+}
+
+export type ExamStatus =
+  "requested" | "scheduled" | "performed" | "result_loaded" | "reviewed";
+
+export interface ExamRecord extends BabyScoped {
+  name: string;
+  status: ExamStatus;
+  requestedAt?: string;
+  scheduledAt?: string;
+  performedAt?: string;
+  resultDocumentId?: string;
+  reviewedAt?: string;
+  sourceConsultationId?: string;
+}
+
+export interface VaccinationRecord extends BabyScoped {
+  vaccine: string;
+  dose?: string;
+  administeredAt: string;
+  institution?: string;
+  lot?: string;
+  documentId?: string;
+  nextDoseDueAt?: string;
+}
+
+export interface DocumentRecord extends BabyScoped {
+  type:
+    | "prescription"
+    | "formula"
+    | "lab_result"
+    | "discharge"
+    | "consultation"
+    | "vaccination_card"
+    | "image"
+    | "pdf"
+    | "other";
+  fileName: string;
+  storageRef: string;
+  hash?: string;
+  aiStatus: "not_processed" | "processing" | "extracted" | "failed";
+  extractionConfirmed: boolean;
+  relatedConsultationId?: string;
+  relatedExamId?: string;
+  tags?: string[];
+}
+
+export interface ReminderRecord extends BabyScoped {
+  type:
+    | "medication"
+    | "follow_up"
+    | "consultation"
+    | "exam"
+    | "vaccine"
+    | "measurement"
+    | "document"
+    | "question"
+    | "routine";
+  title: string;
+  dueAt: string;
+  priority: "silent" | "normal" | "important";
+  sourceId?: string;
+  completedAt?: string;
+}
+
+export interface QuestionRecord extends BabyScoped {
+  question: string;
+  context?: string;
+  category?: string;
+  targetConsultationId?: string;
+  answer?: string;
+  answeredAt?: string;
+}
+
+export interface PredictionRecord extends BabyScoped {
+  engine: string;
+  kind: "next_nap" | "next_feeding";
+  predictedAt: string;
+  windowStart: string;
+  windowEnd: string;
+  confidence: number;
+  dataLevel: "insufficient" | "moderate" | "high";
+  actualAt?: string;
+  errorMinutes?: number;
+}
+
+export interface CalmSessionRecord extends BabyScoped {
+  soundId: string;
+  startedAt: string;
+  endedAt?: string;
+  helped?: boolean;
+}
+
+export interface AchievementRecord extends BabyScoped {
+  key: string;
+  unlockedAt: string;
+}
+
+export interface AuditEventRecord extends SyncEnvelope {
+  familyId: string;
+  action: string;
+  entityType: string;
+  entityId: string;
+  actorId: string;
+}
+
+/** Operación encolada para sincronizar (src/sync/). */
+export interface SyncQueueEntry {
+  id: string;
+  entityTable: string;
+  entityId: string;
+  operation: "create" | "update" | "delete";
+  payload: unknown;
+  enqueuedAt: string;
+  attempts: number;
+  lastAttemptAt?: string;
+  lastError?: string;
+  status: "pending" | "in_flight" | "failed";
+}
+
+export const SCHEMA_V2 = {
+  sleepSessions: "id, babyId, startedAt, updatedAt, syncStatus",
+  feedingSessions: "id, babyId, startedAt, updatedAt, syncStatus",
+  diaperEvents: "id, babyId, occurredAt, updatedAt, syncStatus",
+  pumpingSessions: "id, babyId, startedAt, updatedAt, syncStatus",
+  symptomEvents: "id, babyId, occurredAt, updatedAt, syncStatus",
+  growthMeasurements: "id, babyId, measuredAt, updatedAt, syncStatus",
+  consultations: "id, babyId, scheduledAt, status, updatedAt, syncStatus",
+  medicalInstructions: "id, babyId, dueDate, updatedAt, syncStatus",
+  treatments: "id, babyId, updatedAt, syncStatus",
+  medicationAdministrations:
+    "id, babyId, treatmentId, scheduledAt, updatedAt, syncStatus",
+  exams: "id, babyId, status, updatedAt, syncStatus",
+  vaccinations: "id, babyId, administeredAt, updatedAt, syncStatus",
+  documents: "id, babyId, type, aiStatus, updatedAt, syncStatus",
+  reminders: "id, babyId, dueAt, priority, completedAt, updatedAt, syncStatus",
+  questions: "id, babyId, answeredAt, updatedAt, syncStatus",
+  predictions: "id, babyId, kind, predictedAt, updatedAt, syncStatus",
+  calmSessions: "id, babyId, startedAt, updatedAt, syncStatus",
+  achievements: "id, babyId, key, updatedAt, syncStatus",
+  auditEvents: "id, familyId, entityType, entityId, createdAt",
+  syncQueue: "id, entityTable, status, enqueuedAt",
 } as const;

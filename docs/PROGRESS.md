@@ -5,30 +5,28 @@
 
 ## Milestone actual
 
-**M6 — IA médica asistiva** (M5 cerrado; ver "Terminadas")
+**M7 — Recordatorios** (M6 cerrado; ver "Terminadas")
 
 ## En curso
 
-- [ ] M6-01 — `src/ai/providers/types.ts` + `mock.ts`: interfaz `AiProvider` desacoplada y proveedor mock determinístico para dev/tests
+- [ ] M7-01 — Preferencias de notificación por tipo (medicación/seguimiento/consulta/…)
 
-## Pendientes P0 (bloquean cierre de M6)
+## Pendientes P0 (bloquean cierre de M7)
 
-- [ ] M6-02 — Schema Zod del contrato `MedicalDocumentExtraction` (sección 26 del master doc) + validación estricta
-- [ ] M6-03 — `document-extractor.ts`: documento → provider → validación de schema → borrador (nunca escribe directo)
-- [ ] M6-04 — Pantalla de revisión/confirmación humana: dato + evidencia + confidence + editar/aceptar/descartar, checkbox obligatorio para medicamentos
-- [ ] M6-05 — `followup-engine.ts`: genera pendientes con `sourceId` trazable tras confirmación (nunca antes)
-- [ ] M6-06 — `summary-engine.ts`: resumen para consulta separando registrado/indicado/estimado (reutiliza `daily-summary.ts` de M4)
-- [ ] M6-07 — Proveedor Gemini real (server-side, endpoint propio) — bloqueado por falta de `GEMINI_API_KEY`; se implementa contra el mock hasta que el usuario la provea
-- [ ] M6-08 — Tests adversariales (documento ambiguo, instrucción contradictoria, texto no médico) + E2E del flujo completo con mock
+- [ ] M7-02 — Clasificación ahora/hoy/próximos/vencidos en una pantalla dedicada (el motor de `priority-engine.ts` de M4 ya existe; falta la superficie de UI completa más allá de "Importante hoy" en `/today`)
+- [ ] M7-03 — Notificaciones in-app (centro de notificaciones)
+- [ ] M7-04 — Push notifications si el navegador lo soporta (feature flag `NEXT_PUBLIC_ENABLE_PUSH_NOTIFICATIONS`, degrada sin bloquear si no hay permiso/soporte)
+- [ ] M7-05 — Tests + E2E del ciclo completo de recordatorios (crear → clasificar → notificar → completar)
 
 ## Pendientes P1
 
 - [ ] M3-P1-a — Timestamps editables / registro retroactivo (backfill) en sueño y alimentación — hoy los formularios solo registran "ahora mismo"
 - [ ] M3-P1-b — Favoritos/uso frecuente en el registro rápido
-- [ ] M4-P1-a — Superficie de UI para `buildDailySummary` (`src/domain/summary/daily-summary.ts`) — el motor existe y está testeado; M6-06 lo reutiliza para el resumen de consulta, que sí es una superficie real
-- [ ] M5-P1-a — UI de administración de medicamentos ("Día X de Y", completado/omitido) sobre `medication-administration-repository.ts` (repositorio listo, sin pantalla propia) — natural de construir junto a M6 cuando un tratamiento pueda venir de una indicación confirmada por IA
+- [ ] M4-P1-a — Superficie de UI para `buildDailySummary` (`src/domain/summary/daily-summary.ts`) — el motor existe y está testeado; se resuelve junto con M10 (Reportes) para no duplicar UI con el resumen de consulta de M6
+- [ ] M5-P1-a — UI de administración de medicamentos ("Día X de Y", completado/omitido) sobre `medication-administration-repository.ts` (repositorio listo, sin pantalla propia) — ahora que M6 puede crear `TreatmentRecord`s confirmados desde un documento, esta UI tiene más valor; sigue pendiente
 - [ ] M5-P1-b — Hash de archivo en `documents` (campo `hash` existe en el schema, no se calcula todavía)
-- [ ] M7 completo — ver desglose abajo
+- [ ] M6-P1-a — Proveedor Gemini real sin verificar contra la API viva — la plumbing completa (schema JSON, Route Handler, fallback) está lista y compila, pero nunca se ha ejecutado con una `GEMINI_API_KEY` real (bloqueo externo, ver abajo)
+- [ ] M8 completo — ver desglose abajo
 
 ## Pendientes P2
 
@@ -110,6 +108,19 @@
 - [x] 3 tests de integración nuevos (`health-repositories.test.ts`) + 8 E2E nuevos (`health.spec.ts`) — 72 unit+integration, 28 E2E en 2 navegadores
 - [x] Verificación manual en navegador real: recorrido completo del hub de Salud, gráfica de crecimiento con datos del fixture, consulta próxima con "Preparar consulta"
 - [x] `npm run quality -- --e2e` PASS completo tras M5 (28/28 E2E) — 2026-08-10
+- [x] M6-01 — `src/ai/providers/types.ts` + `mock.ts`: interfaz `AiProvider` desacoplada y proveedor mock determinístico (extrae medicamentos/exámenes por regex, sin llamada externa)
+- [x] M6-02 — Schema Zod `medicalDocumentExtractionSchema` (sección 26 del master doc): documentType/instructionType cerrados por enum, confidence acotado a [0,1], toda salida de un proveedor se rechaza si no valida antes de tocar el dominio
+- [x] `src/ai/safety/guardrails.ts`: segunda barrera determinística (regex) contra lenguaje de diagnóstico/prescripción, independiente del prompt — defensa en profundidad si el modelo alucina contra sus propias instrucciones
+- [x] M6-03 — `document-extractor.ts`: Documento → proveedor → validación Zod → borrador; nunca escribe en tablas de dominio. Sin OCR propio: texto plano se lee directo, imágenes/PDF se envían como bytes (`fileBase64`) para que el modelo multimodal los lea
+- [x] M6-07 — Proveedor Gemini real (`@google/genai`, Route Handler server-side `src/app/api/ai/extract-document/route.ts`, cliente `src/ai/providers/gemini.ts`) — la API key nunca sale del servidor. **ADR-010**: `ai-service.ts` intenta Gemini primero y cae automáticamente (y en silencio si es por falta de key) al proveedor mock, así el desarrollo nunca queda bloqueado por la credencial faltante
+- [x] M6-04 — UI de revisión/confirmación humana (`src/features/ai/extraction-review.tsx` + `/health/documents/[id]`): cada ítem nace sin marcar (nadie se registra sin acción explícita), es editable, muestra evidencia+confidence, y la sección de medicamentos está marcada como "confirmación obligatoria"
+- [x] M6-05 — `followup-engine.ts`: crea `MedicalInstructionRecord`/`TreatmentRecord`/`ExamRecord`/`ReminderRecord` solo a partir de lo que el usuario ya aceptó, todos con `sourceDocumentId`/`sourceId` trazable de vuelta al documento
+- [x] M6-06 — `summary-engine.ts`: `buildConsultationSummary` reutiliza el patrón de `daily-summary.ts` (M4) — separa registrado/indicado(tratamientos activos, instrucciones y exámenes pendientes)/síntomas notables, sin ningún llamado a IA (reglas determinísticas primero, sección 34 del master doc)
+- [x] M6-08 — Tests adversariales: schema Zod rechaza confidence fuera de rango, tipos inventados y arrays faltantes (`medical-extraction-schema.test.ts`); guardrails detectan lenguaje de diagnóstico/prescripción en 3 campos distintos (`guardrails.test.ts`); mock provider nunca inventa datos sobre texto no médico o vacío (`mock-ai-provider.test.ts`); `followup-engine.test.ts` (6 casos, integración con fake-indexeddb) prueba que solo se crea lo explícitamente confirmado; `ai-service.test.ts` prueba el fallback silencioso; E2E real (`tests/e2e/ai-document-review.spec.ts`, chromium+mobile-safari) sube un documento, procesa con IA, confirma solo el medicamento y verifica que el examen no marcado nunca se creó
+- [x] Documento detalle (`/health/documents/[id]`, nueva ruta) aloja "Procesar con IA" + la UI de revisión; la lista de documentos ahora enlaza a cada detalle y muestra el estado de IA (`Sin procesar/Procesando/Extraído/Falló`)
+- [x] `medical-instruction-repository.ts` nuevo (la tabla `medicalInstructions` existía en el schema desde M2 pero no tenía repositorio propio)
+- [x] Verificación con `npm run quality -- --e2e`: format, lint, typecheck, 103 unit+integration (20 archivos), 32 E2E (chromium+mobile-safari, 4 flaky de M5 en mobile-safari pasaron en el reintento — contención preexistente documentada en `playwright.config.ts`, no una regresión de M6), build — todo en verde
+- [x] `npm run quality -- --e2e` PASS completo tras M6 — 2026-08-10
 
 ## Bloqueos externos
 
@@ -118,9 +129,13 @@
   (`NEXT_PUBLIC_FIREBASE_*`, `FIREBASE_ADMIN_*`). El usuario debe crear
   el proyecto Firebase y proveer las credenciales cuando quiera activar
   backend real. No bloquea el resto del desarrollo.
-- **Gemini (`GEMINI_API_KEY`)**: no existe API key. Se implementa el
-  provider `mock.ts` funcional para todo el flujo de IA hasta que el
-  usuario provea la key. No bloquea M0–M5.
+- **Gemini (`GEMINI_API_KEY`)**: no existe API key en este entorno. La
+  plumbing completa está lista y compila (`src/app/api/ai/extract-document/route.ts`,
+  `src/ai/providers/gemini.ts`) pero nunca se ejecutó contra la API real
+  — `ai-service.ts` cae automáticamente al proveedor `mock.ts` mientras
+  tanto (ADR-010), así que no bloquea M6 ni ningún milestone posterior.
+  Cuando el usuario provea la key en `.env.local`, el fallback deja de
+  activarse sin cambiar código.
 - **Cloud Storage / Vercel / dominio**: decisiones de costo/despliegue
   real quedan para M12 (Release), requieren decisión del usuario.
 
@@ -202,12 +217,20 @@ M0-13). Verificaciones manuales registradas arriba en "Terminadas"._
 > incluyendo un bug de compatibilidad con WebKit encontrado y corregido
 > (ADR-009).
 
-### M6 — IA médica asistiva
+### M6 — IA médica asistiva ✅ (cerrado 2026-08-10)
 
-- [ ] `src/ai/*` completo (providers, schemas, prompts, safety) — ver `docs/AI_SAFETY.md`
-- [ ] Extracción PDF/imagen con Gemini + validación Zod
-- [ ] Flujo de confirmación humana
-- [ ] Motor de seguimiento + resumen para consulta
+- [x] `src/ai/*` completo (providers, schemas, prompts, safety) — ver `docs/AI_SAFETY.md`
+- [x] Extracción PDF/imagen con Gemini + validación Zod
+- [x] Flujo de confirmación humana
+- [x] Motor de seguimiento + resumen para consulta
+
+> Nota de alcance M6: el proveedor Gemini está completamente
+> implementado (schema JSON, Route Handler server-side, fallback
+> automático) pero nunca se ejecutó contra la API real por falta de
+> `GEMINI_API_KEY` (bloqueo externo, ver "Bloqueos externos"). Todo el
+> flujo — extracción, guardrails, confirmación humana, creación de
+> seguimientos trazables — está probado end-to-end contra el proveedor
+> mock, que produce el mismo shape de datos que Gemini produciría.
 
 ### M7 — Recordatorios
 

@@ -151,6 +151,7 @@ documenta explícitamente para que `backend-security`/`offline-sync`
 (subagentes) no lo marquen como violación al revisar.
 
 ## ADR-009 — `LocalFileProvider` guarda `ArrayBuffer`, no `Blob`/`File`
+
 Fecha: 2026-08-10
 Estado: Aceptada
 Contexto: bug real encontrado por `tests/e2e/health.spec.ts` en el
@@ -179,3 +180,42 @@ requirió una migración v5 — se corrigió el tipo directamente. Cualquier
 otro código que en el futuro guarde archivos binarios en Dexie debe
 seguir este mismo patrón (`ArrayBuffer` de entrada, `Blob` solo en
 memoria al leer).
+
+## ADR-010 — `ai-service.ts` intenta Gemini primero y cae a `mock` automáticamente
+
+Fecha: 2026-08-10
+Estado: Aceptada
+Contexto: `GEMINI_API_KEY` es una credencial externa que el usuario
+todavía no ha provisto (ver "Bloqueos externos" en `docs/PROGRESS.md`).
+El master doc (sección 47/80) exige no bloquear el desarrollo por
+credenciales faltantes, pero también exige que la app funcione con el
+proveedor real en cuanto la key exista, sin tocar código. La
+alternativa obvia — leer `AI_PROVIDER` de `.env.example` para decidir
+qué proveedor usar — requeriría exponerla como `NEXT_PUBLIC_AI_PROVIDER`
+para que el código de cliente (`document-extractor.ts`, que corre en
+el navegador porque necesita Dexie) supiera cuál elegir.
+Decisión: `src/ai/ai-service.ts` es el único punto de entrada de IA de
+toda la app. Siempre invoca primero `geminiAiProvider`, que hace
+`fetch()` al Route Handler server-side
+(`src/app/api/ai/extract-document/route.ts`). Si el servidor responde
+503 con `error: "not_configured"` (falta la key — no es un error real),
+`ai-service.ts` cae en silencio a `mockAiProvider`, sin loguear como si
+fuera una falla. Cualquier otro error de Gemini también cae a mock,
+pero sí se loguea con `console.warn` porque ahí sí sería una falla real
+a investigar.
+Alternativas: (a) variable `NEXT_PUBLIC_AI_PROVIDER` explícita —
+descartada porque duplica la fuente de verdad (¿la variable dice mock
+pero la key sí existe?) y expone al build una decisión que el servidor
+ya puede resolver por sí solo; (b) proveedor "auto" que decida en el
+servidor y el cliente solo reciba el resultado ya resuelto — más
+correcto a largo plazo pero significa que `document-extractor.ts` ya
+no podría orquestar localmente (Zod, guardrails) sin un roundtrip
+extra; se prefirió mantener la orquestación en el cliente y resolver
+"qué proveedor" con el intento real, no con una bandera separada.
+Consecuencias: nunca hay que recordar cambiar una variable de entorno
+de cliente cuando se agrega/quita la key — sencillamente empieza a
+usarse Gemini en cuanto `GEMINI_API_KEY` existe en el servidor. El
+costo es una llamada de red "de prueba" a `/api/ai/extract-document`
+incluso cuando se sabe de antemano que no está configurada — aceptable
+porque es local (mismo origen) y solo ocurre cuando el usuario pulsa
+"Procesar con IA" explícitamente, nunca en segundo plano.

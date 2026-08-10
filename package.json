@@ -23,6 +23,7 @@
     "stop-gate": "node scripts/stop-gate.mjs"
   },
   "dependencies": {
+    "@google/genai": "^2.16.0",
     "@serwist/next": "^9.5.12",
     "client-only": "^0.0.1",
     "clsx": "^2.1.1",

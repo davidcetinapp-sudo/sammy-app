@@ -57,8 +57,12 @@ src/ai/
 ```
 
 La app nunca llama a un provider directamente: siempre pasa por
-`ai-service.ts`, que selecciona el provider según `AI_PROVIDER` y
-aplica validación de schema + safety checks de forma uniforme.
+`ai-service.ts`, que intenta Gemini primero y cae automáticamente (en
+silencio si es por falta de `GEMINI_API_KEY`, con advertencia si es
+por cualquier otro error) al proveedor mock — ver ADR-010 en
+`docs/DECISIONS.md`. `document-extractor.ts` es quien aplica la
+validación de schema y los safety checks de forma uniforme sobre el
+resultado de cualquiera de los dos proveedores.
 
 ## Schema de extracción de documentos médicos (mínimo)
 
@@ -124,11 +128,22 @@ variabilidad, confidence score), no un LLM. Un LLM puede redactar una
 explicación textual _después_ de que el cálculo ya existe, nunca
 inventar el número. Ver `docs/ARCHITECTURE.md`.
 
-## Tests obligatorios antes de cerrar M6
+## Tests (M6 cerrado — ver `docs/PROGRESS.md`)
 
 - Casos adversariales del prompt extractor (documento ambiguo,
-  instrucción contradictoria, texto no médico).
-- Fallo de validación de schema → no debe escribir nada médico.
-- Flujo de confirmación: sin checkbox confirmado, no se crea
-  tratamiento ni recordatorio.
-- E2E con provider mock cubriendo el flujo completo de la sección 84.
+  instrucción contradictoria, texto no médico) —
+  `tests/unit/mock-ai-provider.test.ts`.
+- Fallo de validación de schema → no debe escribir nada médico —
+  `tests/unit/medical-extraction-schema.test.ts` (confidence fuera de
+  rango, enums inventados, arrays faltantes, texto vacío).
+- Guardrail de lenguaje de diagnóstico/prescripción como segunda
+  barrera independiente del prompt — `tests/unit/guardrails.test.ts`.
+- Flujo de confirmación: sin marcar un ítem explícitamente, no se crea
+  tratamiento/instrucción/examen/recordatorio; una medicación sin
+  nombre nunca genera un tratamiento — `tests/integration/followup-engine.test.ts`.
+- Fallback Gemini→mock (ADR-010) — `tests/unit/ai-service.test.ts`.
+- E2E real con el provider mock cubriendo el flujo completo de la
+  sección 84 (subir documento → procesar con IA → revisar con
+  evidencia/confidence → confirmar solo lo marcado → verificar
+  trazabilidad → verificar que lo no marcado nunca se creó) —
+  `tests/e2e/ai-document-review.spec.ts`, en chromium y mobile-safari.

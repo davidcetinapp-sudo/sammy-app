@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { FileText, Image as ImageIcon } from "lucide-react";
@@ -9,6 +10,13 @@ import { listDocumentsForBaby } from "@/db/repositories/document-repository";
 import { localFileProvider } from "@/lib/storage/local-file-provider";
 import { HealthSectionHeader } from "@/features/health/health-section-header";
 import type { DocumentRecord } from "@/db/schema";
+
+const AI_STATUS_LABEL: Record<DocumentRecord["aiStatus"], string> = {
+  not_processed: "Sin procesar",
+  processing: "Procesando…",
+  extracted: "Extraído, por confirmar",
+  failed: "Falló el procesamiento",
+};
 
 const TYPE_LABEL: Record<DocumentRecord["type"], string> = {
   prescription: "Orden médica",
@@ -62,8 +70,9 @@ export default function DocumentsPage() {
       )}
 
       <p className="text-text-secondary text-center text-xs">
-        La extracción automática con IA (resumen, indicaciones) llega en M6 — hoy son solo
-        metadatos y el archivo guardado localmente.
+        Abre un documento para procesarlo con IA — nunca se envía nada sin tu confirmación
+        explícita, y ninguna indicación se registra sin que la revises antes
+        (docs/AI_SAFETY.md).
       </p>
     </div>
   );
@@ -98,10 +107,14 @@ function DocumentListItem({ doc }: { doc: DocumentRecord }) {
           )}
         </div>
       )}
-      <div className="min-w-0 flex-1">
+      <Link href={`/health/documents/${doc.id}`} className="min-w-0 flex-1">
         <p className="text-text-primary truncate font-semibold">{doc.fileName}</p>
-        <p className="text-text-secondary text-xs">{TYPE_LABEL[doc.type]}</p>
-      </div>
+        <p className="text-text-secondary text-xs">
+          {TYPE_LABEL[doc.type]}
+          {" · "}
+          {AI_STATUS_LABEL[doc.aiStatus]}
+        </p>
+      </Link>
       {url ? (
         <a
           href={url}

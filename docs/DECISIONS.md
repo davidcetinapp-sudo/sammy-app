@@ -86,3 +86,26 @@ directo del ícono maestro. Mascotas para contextos no cubiertos por la
 hoja de marca (crecimiento, celebración, calma, noche) quedan
 pendientes y se documentan como tal en `docs/PROGRESS.md`, sin inventar
 un estilo visual distinto al de las 4 existentes.
+
+## ADR-006 — Bottom nav con iconografía line-art, no mascotas recortadas
+
+Fecha: 2026-08-10
+Estado: Aceptada
+Contexto: la barra de navegación inferior tiene 5 destinos (Hoy,
+Historia, +, Salud, Perfil) pero solo existen 4 mascotas contextuales
+extraídas de la referencia (sueño, alimentación, salud, recordatorios),
+que además están ilustradas a tamaño de tarjeta, no de ícono de 20px.
+Decisión: usar iconografía line-art de `lucide-react` coloreada con la
+paleta oficial de marca (teal/purple/green/amber) para los 5 destinos,
+con el botón central `+` como círculo sólido teal — en vez de recortar
+mascotas a un tamaño donde se deformarían o de inventar 5 mascotas
+nuevas sin referencia visual (prohibido por la sección 0.12 y 74 del
+master doc).
+Alternativas: (a) recortar las 4 mascotas existentes igual, aceptando
+que "Perfil" no tiene mascota temática — inconsistente; (b) encargar
+5 mascotas nuevas — fuera de alcance sin nueva referencia del usuario.
+Consecuencias: la identidad SAMMY en la nav vive en el color y la
+forma (píldora redondeada, `+` circular), no en ilustración de
+dinosaurio. Si el usuario provee mascotas dedicadas para nav en el
+futuro, reemplazar `src/components/nav/bottom-nav.tsx` sin cambiar su
+API pública.

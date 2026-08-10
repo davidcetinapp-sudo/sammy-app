@@ -48,3 +48,11 @@ una tarea que cierra milestone o antes de un release.
 <!-- quality-gate-run --> 2026-08-10T15:30:49.510Z | FAIL | format:check:fail
 
 <!-- quality-gate-run --> 2026-08-10T15:32:24.290Z | PASS | format:check:ok | lint:ok | typecheck:ok | test:ok | test:integration:ok | build:ok
+
+<!-- quality-gate-run --> 2026-08-10T15:50:53.065Z | FAIL | format:check:fail
+
+<!-- quality-gate-run --> 2026-08-10T15:52:05.510Z | FAIL | format:check:ok | lint:ok | typecheck:ok | test:ok | test:integration:ok | test:e2e:fail
+
+<!-- quality-gate-run --> 2026-08-10T15:55:08.126Z | FAIL | format:check:ok | lint:ok | typecheck:ok | test:ok | test:integration:ok | test:e2e:fail
+
+<!-- quality-gate-run --> 2026-08-10T15:56:59.048Z | PASS | format:check:ok | lint:ok | typecheck:ok | test:ok | test:integration:ok | test:e2e:ok | build:ok

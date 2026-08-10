@@ -5,28 +5,26 @@
 
 ## Milestone actual
 
-**M1 — Identidad y shell** (M0 cerrado; ver "Terminadas")
+**M2 — Core offline** (M1 cerrado; ver "Terminadas")
 
 ## En curso
 
-- [ ] M1-01 — Componente wordmark "SAMMY" + bottom nav (Hoy/Historia/+/Salud/Perfil)
+- [ ] M2-01 — Esquema Dexie completo (`src/db/schema.ts`) por entidad de `docs/DATA_MODEL.md`
 
-## Pendientes P0 (bloquean cierre de M1)
+## Pendientes P0 (bloquean cierre de M2)
 
-- [ ] M1-02 — Layouts responsive (mobile-first, tablet/desktop razonable)
-- [ ] M1-03 — Rutas stub navegables: `/today /history /health /profile /register /settings`
-- [ ] M1-04 — Onboarding (bienvenida → cuenta → familia → perfil → etapa → preferencias → permisos → privacidad/offline → invitar cuidador)
-- [ ] M1-05 — Auth: adapter Firebase + mock local para desarrollo sin credenciales
+- [ ] M2-02 — Repositorios (`src/db/repositories/*`) para todas las entidades de rutina/salud, siguiendo el patrón de `family-repository.ts`/`baby-repository.ts`
+- [ ] M2-03 — `syncQueue` con backoff, idempotencia, tombstones (`src/sync/`)
+- [ ] M2-04 — Manejo de estado de red (online/offline) y reconciliación
+- [ ] M2-05 — Expandir `scripts/seed-demo.mjs` con sueño/alimentación/pañales/peso/consulta/recordatorios (sigue usando "Samuel")
 
 ## Pendientes P1
 
-- [ ] M1-06 — Dark/light toggle real en Configuración (sistema/claro/oscuro)
-- [ ] M1-07 — E2E de shell: "/" → "/today" con bottom nav visible (ver tests/e2e/smoke.spec.ts)
-- [ ] M2 completo — ver desglose abajo
+- [ ] M2-06 — Tests de integración de los 5 escenarios de `docs/OFFLINE_SYNC.md` (crear offline→sync, conflicto multi-dispositivo, borrado offline, error de red a mitad de cola, token expirado)
+- [ ] M3 completo — ver desglose abajo
 
 ## Pendientes P2
 
-- [ ] Wordmark dinámico "SAMMY" como componente React reutilizable (parcial; ver ADR-005)
 - [ ] Mascotas contextuales faltantes (crecimiento, celebración, calma, noche) — no inventar estilo nuevo sin más referencia
 
 ## Terminadas
@@ -49,6 +47,16 @@
 - [x] M0-15 — README.md real (reemplazado el de create-next-app)
 - [x] M0-16 — `scripts/seed-demo.mjs` genera fixture demo con "Samuel" (v1: family+baby; se expande en M2)
 - [x] Verificación manual: `npm run typecheck`, `npm run lint`, `npm run build` pasan; `npm run dev` sirve `/`, `/manifest.webmanifest`, `/offline` correctamente
+- [x] M1-01 — Wordmark "SAMMY" (`src/components/brand/wordmark.tsx`) + bottom nav (`src/components/nav/bottom-nav.tsx`, ADR-006: iconografía line-art en vez de mascotas recortadas)
+- [x] M1-02 — Layout `(app)` responsive (mobile-first, `max-w-lg`/`md:max-w-2xl`, safe-area insets)
+- [x] M1-03 — Rutas `/today /history /health /profile /register /register/[category] /settings` navegables con estados vacíos honestos (no placeholders de desarrollo)
+- [x] M1-04 — Onboarding completo (`src/features/onboarding/onboarding-wizard.tsx`): bienvenida → bebé/etapa → preferencias → privacidad/offline → confirmación, escribe Family+Baby reales en Dexie
+- [x] M1-05 — `AuthProvider` (`src/features/auth/auth-context.tsx`): Firebase Auth real si está configurado, o sesión local persistida en `localStorage` sin bloquear el modo demo
+- [x] M1-06 — Toggle de tema real (sistema/claro/oscuro) en `/settings` vía `next-themes`, persistente entre recargas
+- [x] M1-07 — E2E de shell (`tests/e2e/onboarding-shell.spec.ts`): onboarding completo → `/today` → navegación por los 5 destinos del bottom nav, en chromium y mobile-safari
+- [x] M1-08 — Repositorios iniciales `src/db/repositories/{family,baby}-repository.ts` + `src/db/envelope.ts` (ULID, deviceId) — base que M2 extiende a todas las entidades
+- [x] Verificación manual en navegador real (Chrome, claude-in-chrome): onboarding → Hoy con "Samuel" → Historia/Salud/Perfil/Registrar → modo oscuro fiel a `Notas/3.` → recarga completa conserva perfil y tema (offline-first confirmado)
+- [x] `npm run quality -- --e2e` PASS completo (format, lint, typecheck, unit, integration, E2E ×2 navegadores, build) — 2026-08-10
 
 ## Bloqueos externos
 
@@ -72,15 +80,21 @@ M0-13). Verificaciones manuales registradas arriba en "Terminadas"._
 
 ## Backlog completo por milestone (sección 64 del master doc)
 
-### M1 — Identidad y shell
+### M1 — Identidad y shell ✅ (cerrado 2026-08-10)
 
-- [ ] Componente wordmark "SAMMY" (texto dinámico) + reuso de assets raster
-- [ ] Bottom nav (Hoy/Historia/+/Salud/Perfil) con mini-ilustraciones
-- [ ] Layouts responsive (mobile-first, tablet/desktop razonable)
-- [ ] Rutas stub navegables: `/today /history /health /profile /register /settings`
-- [ ] Onboarding (bienvenida → cuenta → familia → perfil → etapa → preferencias → permisos → privacidad/offline → invitar cuidador)
-- [ ] Auth: adapter Firebase + mock local para desarrollo sin credenciales
-- [ ] Dark/light toggle real en Configuración (sistema/claro/oscuro)
+- [x] Componente wordmark "SAMMY" (texto dinámico) + reuso de assets raster
+- [x] Bottom nav (Hoy/Historia/+/Salud/Perfil) con iconografía coherente (ADR-006)
+- [x] Layouts responsive (mobile-first, tablet/desktop razonable)
+- [x] Rutas stub navegables: `/today /history /health /profile /register /settings`
+- [x] Onboarding (bienvenida → perfil del bebé/etapa → preferencias → privacidad/offline → confirmación). Cuenta/invitar cuidador quedan simplificados a modo local hasta M8 (Familia) — ver nota de alcance abajo.
+- [x] Auth: adapter Firebase + mock local para desarrollo sin credenciales
+- [x] Dark/light toggle real en Configuración (sistema/claro/oscuro)
+
+> Nota de alcance M1: el master doc (sección 48) incluye "crear cuenta" e
+> "invitar cuidador opcional" como pasos de onboarding. Sin backend
+> Firebase configurado, esos pasos no aportan una acción real todavía —
+> se documentan como pendientes explícitos de M8 (Familia) en vez de
+> simular una función que no existe (sección 88: `BLOCKED_EXTERNAL`).
 
 ### M2 — Core offline
 

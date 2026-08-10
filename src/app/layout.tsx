@@ -3,6 +3,7 @@ import { Nunito } from "next/font/google";
 import "./globals.css";
 import { ThemeProvider } from "@/components/theme-provider";
 import { RegisterServiceWorker } from "@/components/pwa/register-service-worker";
+import { AuthProvider } from "@/features/auth/auth-context";
 
 // Nunito es la fuente web-safe más cercana a "Nunito Rounded" indicada en
 // la referencia de marca (docs/DESIGN_SYSTEM.md, ADR-002).
@@ -55,8 +56,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html lang="es-CO" className={`${nunito.variable} h-full`} suppressHydrationWarning>
       <body className="bg-background text-foreground flex min-h-full flex-col antialiased">
         <ThemeProvider>
-          <RegisterServiceWorker />
-          {children}
+          <AuthProvider>
+            <RegisterServiceWorker />
+            {children}
+          </AuthProvider>
         </ThemeProvider>
       </body>
     </html>

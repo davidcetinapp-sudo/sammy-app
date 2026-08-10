@@ -1,0 +1,36 @@
+SAMMY — INICIO RÁPIDO PARA CLAUDE CODE
+
+1. Guarda SAMMY_CLAUDE_CODE_MASTER_LOOP.md dentro de:
+   Documentos/Proyectos/Sammy-App/Notas/
+
+2. En esa misma carpeta Notas conserva:
+   - el logotipo final de SAMMY;
+   - la referencia de interfaz clara;
+   - la referencia de interfaz oscura.
+
+3. Abre terminal en:
+   Documentos/Proyectos/Sammy-App
+
+4. Inicia Claude Code.
+
+5. Envía:
+
+Lee completamente Notas/SAMMY_CLAUDE_CODE_MASTER_LOOP.md.
+Inspecciona también las tres imágenes de referencia de Notas.
+Este archivo es la especificación maestra de SAMMY.
+
+Crea/actualiza CLAUDE.md, docs/PROGRESS.md y el backlog.
+Comienza por el primer milestone no completado y trabaja en loop:
+planifica, implementa, prueba, corrige, documenta y continúa.
+
+No esperes que yo diga “continúa”.
+Solo detente si necesitas una credencial externa, existe una decisión irreversible con costo,
+o encuentras un bloqueo real que no puedes resolver.
+
+No declares finalizado mientras el quality gate falle o existan tareas P0/P1 del milestone actual.
+
+6. Cuando Claude haya leído y creado el backlog, usa /goal si tu versión de Claude Code lo soporta:
+
+/goal SAMMY cumple completamente el milestone actual definido en docs/PROGRESS.md,
+todas sus pruebas y quality gates pasan, no existen errores críticos,
+y la documentación del milestone está actualizada.

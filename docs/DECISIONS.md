@@ -219,3 +219,39 @@ costo es una llamada de red "de prueba" a `/api/ai/extract-document`
 incluso cuando se sabe de antemano que no está configurada — aceptable
 porque es local (mismo origen) y solo ocurre cuando el usuario pulsa
 "Procesar con IA" explícitamente, nunca en segundo plano.
+
+## ADR-011 — "Push" de M7 es notificación local (Notification API + SW), no push remoto real
+
+Fecha: 2026-08-10
+Estado: Aceptada
+Contexto: el master doc pide "push si el navegador lo soporta"
+(sección 31/57) para recordatorios. Push remoto real (que la app
+reciba un aviso con la pestaña cerrada) requiere un servidor que envíe
+vía Web Push (VAPID keys, endpoint de suscripción, y normalmente
+Firebase Cloud Messaging) — no existe ese servidor todavía (bloqueo
+externo, igual que Firebase/Gemini, ver `docs/PROGRESS.md`).
+Decisión: `src/features/notifications/` implementa notificaciones
+_locales_: `usePushPermission` pide permiso de `Notification`,
+`useReminderPushWatcher` observa el Centro de Prioridades mientras la
+app está abierta y llama a `registration.showNotification()` (vía
+Service Worker, no `new Notification()` directo — más confiable en
+móvil) la primera vez que un pendiente entra en "ahora". Se agregó un
+listener `notificationclick` en `src/app/sw.ts` que enfoca/abre la app
+en `/reminders`. Todo esto es 100% client-side, sin servidor, sin
+VAPID keys, y se apaga solo (`unsupported`) donde el navegador no
+soporta `Notification`/`serviceWorker` (ej. iOS Safari fuera de PWA
+instalada).
+Alternativas: (a) esperar a tener VAPID keys/servidor antes de
+construir nada de M7-04 — descartado porque el master doc pide no
+bloquear desarrollo por credenciales faltantes, y la notificación
+local sí es una función real y útil hoy, no un mock; (b) usar `new
+Notification()` sin Service Worker — más simple pero notoriamente poco
+confiable en Android/Chrome y no funciona en absoluto en iOS PWA.
+Consecuencias: esto NO despierta la app si está completamente cerrada
+o el dispositivo llevaba horas sin abrirla — esa es la diferencia real
+con push remoto, y se documenta explícitamente en el código
+(`use-push-permission.ts`) y en `/settings/notifications` para no
+generar una expectativa falsa en el usuario. Migrar a push remoto real
+más adelante no rompe esta capa: `showReminderNotification()` seguiría
+siendo el mismo punto de salida, solo cambiaría quién lo dispara (un
+`push` event del SW en vez de `useReminderPushWatcher`).

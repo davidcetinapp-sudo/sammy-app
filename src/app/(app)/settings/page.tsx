@@ -69,9 +69,10 @@ export default function SettingsPage() {
         title="Unidades e idioma"
         description="kg/lb, cm/in, ml/oz, 12/24h — configurable desde M3."
       />
-      <SettingsRow
+      <SettingsLinkRow
+        href="/settings/notifications"
         title="Notificaciones"
-        description="Recordatorios in-app y push — configurable desde M7."
+        description="Silenciar por tipo de recordatorio, activar avisos locales del navegador."
       />
       <SettingsRow
         title="Privacidad y datos"
@@ -79,7 +80,7 @@ export default function SettingsPage() {
       />
       <SettingsRow
         title="Inteligencia artificial"
-        description="Consentimiento y proveedor de IA para documentos — configurable desde M6."
+        description="Documentos procesados con Gemini si hay API key configurada, o con un proveedor de prueba local si no — nunca sin tu confirmación explícita."
       />
 
       <p className="text-text-secondary pt-2 text-center text-xs">SAMMY v0.1.0 (M1)</p>
@@ -93,5 +94,22 @@ function SettingsRow({ title, description }: { title: string; description: strin
       <h2 className="text-text-primary text-sm font-bold">{title}</h2>
       <p className="text-text-secondary mt-0.5 text-sm">{description}</p>
     </div>
+  );
+}
+
+function SettingsLinkRow({
+  href,
+  title,
+  description,
+}: {
+  href: string;
+  title: string;
+  description: string;
+}) {
+  return (
+    <Link href={href} className="border-border bg-surface block rounded-lg border p-4">
+      <h2 className="text-text-primary text-sm font-bold">{title}</h2>
+      <p className="text-text-secondary mt-0.5 text-sm">{description}</p>
+    </Link>
   );
 }

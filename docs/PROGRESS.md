@@ -5,18 +5,18 @@
 
 ## Milestone actual
 
-**M7 — Recordatorios** (M6 cerrado; ver "Terminadas")
+**M8 — Familia** (M7 cerrado; ver "Terminadas")
 
 ## En curso
 
-- [ ] M7-01 — Preferencias de notificación por tipo (medicación/seguimiento/consulta/…)
+- [ ] M8-01 — Modelo de cuidadores/roles (`CaregiverRecord`, permisos por baby/family)
 
-## Pendientes P0 (bloquean cierre de M7)
+## Pendientes P0 (bloquean cierre de M8)
 
-- [ ] M7-02 — Clasificación ahora/hoy/próximos/vencidos en una pantalla dedicada (el motor de `priority-engine.ts` de M4 ya existe; falta la superficie de UI completa más allá de "Importante hoy" en `/today`)
-- [ ] M7-03 — Notificaciones in-app (centro de notificaciones)
-- [ ] M7-04 — Push notifications si el navegador lo soporta (feature flag `NEXT_PUBLIC_ENABLE_PUSH_NOTIFICATIONS`, degrada sin bloquear si no hay permiso/soporte)
-- [ ] M7-05 — Tests + E2E del ciclo completo de recordatorios (crear → clasificar → notificar → completar)
+- [ ] M8-02 — Invitar cuidador (enlace/código; sin backend real hasta que exista Firebase, ver "Bloqueos externos" — implementar el flujo completo contra almacenamiento local/mock)
+- [ ] M8-03 — Roles y permisos granulares (ver/editar por sección; quién puede confirmar indicaciones de IA)
+- [ ] M8-04 — Auditoría (`auditEvents`, tabla ya existe desde M2 sin productor real todavía) — registrar acciones sensibles (confirmar extracción de IA, cambiar tratamiento, invitar/remover cuidador)
+- [ ] M8-05 — Tests + E2E de invitación → aceptación → permisos aplicados
 
 ## Pendientes P1
 
@@ -26,7 +26,9 @@
 - [ ] M5-P1-a — UI de administración de medicamentos ("Día X de Y", completado/omitido) sobre `medication-administration-repository.ts` (repositorio listo, sin pantalla propia) — ahora que M6 puede crear `TreatmentRecord`s confirmados desde un documento, esta UI tiene más valor; sigue pendiente
 - [ ] M5-P1-b — Hash de archivo en `documents` (campo `hash` existe en el schema, no se calcula todavía)
 - [ ] M6-P1-a — Proveedor Gemini real sin verificar contra la API viva — la plumbing completa (schema JSON, Route Handler, fallback) está lista y compila, pero nunca se ha ejecutado con una `GEMINI_API_KEY` real (bloqueo externo, ver abajo)
-- [ ] M8 completo — ver desglose abajo
+- [ ] M7-P1-a — Push remoto real (VAPID keys + servidor) — hoy M7 solo notifica localmente con la app abierta reciente (ADR-011); no despierta la app completamente cerrada
+- [ ] M7-P1-b — `userPinnedWeight` en `priority-engine.ts` sigue en 0 (fijar manualmente un recordatorio) — depende de UI que tiene más sentido junto a M8 (permisos: ¿quién puede fijar?)
+- [ ] M9 completo — ver desglose abajo
 
 ## Pendientes P2
 
@@ -121,6 +123,17 @@
 - [x] `medical-instruction-repository.ts` nuevo (la tabla `medicalInstructions` existía en el schema desde M2 pero no tenía repositorio propio)
 - [x] Verificación con `npm run quality -- --e2e`: format, lint, typecheck, 103 unit+integration (20 archivos), 32 E2E (chromium+mobile-safari, 4 flaky de M5 en mobile-safari pasaron en el reintento — contención preexistente documentada en `playwright.config.ts`, no una regresión de M6), build — todo en verde
 - [x] `npm run quality -- --e2e` PASS completo tras M6 — 2026-08-10
+- [x] M7-02 — `/reminders`: Centro de Prioridades completo, agrupado Vencidos/Ahora/Hoy/Próximos (`priority-engine.ts` de M4 reutilizado sin cambios de contrato), con acción de completar por ítem
+- [x] `src/db/schema.ts` v5: tabla `notificationPreferences` (babyId+type→inApp/push) + `notification-preference-repository.ts` (upsert, default "todo habilitado" sin preferencia guardada)
+- [x] M7-01 — `/settings/notifications`: toggle "En la app"/"Aviso" por cada uno de los 9 tipos de recordatorio
+- [x] `usePrioritizedReminders` ahora excluye los tipos con `inApp: false` — silenciar es de verdad, no solo bajar de posición
+- [x] `priority-engine.ts`: `notificationFatiguePenalty` implementado de verdad (antes en 0/`TODO(M7)`) — dentro de un lote, repetir el mismo `type` penaliza a partir del segundo ítem (tope -6), el más urgente de cada tipo nunca se penaliza
+- [x] M7-03 — Ícono de campana en `/today` enlaza a `/reminders` con badge de conteo (vencidos+ahora); "Importante hoy" gana enlace "Ver todos"
+- [x] M7-04 — Notificaciones locales (ADR-011): `usePushPermission` (permiso del navegador, patrón `useSyncExternalStore` como `useHasMounted` para evitar mismatch de hidratación), `useReminderPushWatcher` (dispara `showReminderNotification` la primera vez que un pendiente entra en "ahora", respetando la preferencia `push` por tipo), listener `notificationclick` en `src/app/sw.ts`. Feature-flagged por `NEXT_PUBLIC_ENABLE_PUSH_NOTIFICATIONS`, degrada a "unsupported" sin romper nada donde no hay soporte. Esto NO es push remoto real — ver "Bloqueos externos"
+- [x] Refactor: `UrgencyPill`/`URGENCY_LABEL` extraídos a `src/features/priority/urgency-pill.tsx` (antes duplicados solo en `/today`, ahora compartidos con `/reminders`)
+- [x] `medical-instruction-repository.ts` ya cubierto en M6; sin pendientes nuevos de repositorios en M7
+- [x] Tests: 4 casos nuevos de fatigue penalty en `priority-engine.test.ts`, `notification-preference-repository.test.ts` (5 casos de integración), `tests/e2e/reminders.spec.ts` (4 E2E reales: lista agrupada, completar, silenciar por tipo, defaults) en chromium + mobile-safari
+- [x] `npm run quality -- --e2e` PASS completo tras M7 (111 unit+integration, 40 E2E) — 2026-08-10
 
 ## Bloqueos externos
 
@@ -136,6 +149,11 @@
   tanto (ADR-010), así que no bloquea M6 ni ningún milestone posterior.
   Cuando el usuario provea la key en `.env.local`, el fallback deja de
   activarse sin cambiar código.
+- **Push remoto real (VAPID / Firebase Cloud Messaging)**: no hay
+  servidor que envíe notificaciones con la app cerrada. M7 implementa
+  notificaciones *locales* completas (ADR-011) mientras tanto — no
+  bloquea M7 ni milestones posteriores. Migrar a push remoto real no
+  rompe `showReminderNotification()`, solo cambia quién lo dispara.
 - **Cloud Storage / Vercel / dominio**: decisiones de costo/despliegue
   real quedan para M12 (Release), requieren decisión del usuario.
 
@@ -232,9 +250,20 @@ M0-13). Verificaciones manuales registradas arriba en "Terminadas"._
 > seguimientos trazables — está probado end-to-end contra el proveedor
 > mock, que produce el mismo shape de datos que Gemini produciría.
 
-### M7 — Recordatorios
+### M7 — Recordatorios ✅ (cerrado 2026-08-10)
 
-- [ ] Prioridades ahora/hoy/próximos/vencidos, preferencias, in-app + push si disponible
+- [x] Prioridades ahora/hoy/próximos/vencidos (`/reminders`, reutiliza `priority-engine.ts` de M4)
+- [x] Preferencias por tipo (`/settings/notifications`)
+- [x] In-app (Centro de Prioridades en `/today` + `/reminders` completo)
+- [x] Push si el navegador lo soporta (notificación local, ADR-011)
+
+> Nota de alcance M7: "push" es notificación local vía `Notification`
+> API + Service Worker, activa mientras la app tuvo una pestaña abierta
+> recientemente — no despierta la app completamente cerrada. Push
+> remoto real requiere VAPID keys/servidor (bloqueo externo, ver
+> "Bloqueos externos"). `notificationFatiguePenalty` (antes en 0 desde
+> M4) ya está implementado: penaliza repetir el mismo tipo dentro de un
+> mismo lote. `userPinnedWeight` sigue en 0 — depende de permisos de M8.
 
 ### M8 — Familia
 

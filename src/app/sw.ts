@@ -34,3 +34,22 @@ const serwist = new Serwist({
 });
 
 serwist.addEventListeners();
+
+// Notificaciones locales de recordatorios (M7, src/features/notifications/).
+// No hay push remoto real todavía (sin VAPID keys/servidor — ADR-011),
+// así que no hay listener de `push` aquí: solo enfocar/abrir la app al
+// tocar una notificación disparada por `showReminderNotification()`.
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  event.waitUntil(
+    (async () => {
+      const clientsList = await self.clients.matchAll({ type: "window" });
+      const existing = clientsList.find((client) => "focus" in client);
+      if (existing) {
+        await existing.focus();
+        return;
+      }
+      await self.clients.openWindow("/reminders");
+    })(),
+  );
+});

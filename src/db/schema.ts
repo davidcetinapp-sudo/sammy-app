@@ -336,3 +336,26 @@ export interface FileBlobRecord {
 export const SCHEMA_V4 = {
   fileBlobs: "id, createdAt",
 } as const;
+
+/**
+ * Preferencia de notificación por bebé + tipo de recordatorio
+ * (sección 31/57 del master doc: "evitar sobre-notificar", "silenciar
+ * por tipo"). `inApp=false` es lo que `priority-engine`/`/reminders`
+ * usan para excluir un tipo del Centro de Prioridades; `push` controla
+ * si además se intenta una notificación local del navegador (ver
+ * `docs/DECISIONS.md`, ADR-011 — no hay push remoto real sin VAPID
+ * keys/servidor, bloqueo externo documentado en `docs/PROGRESS.md`).
+ * Sin preferencia guardada, todo está habilitado por defecto — nunca
+ * silenciado a menos que el usuario lo pida.
+ */
+export interface NotificationPreferenceRecord extends SyncEnvelope {
+  babyId: string;
+  type: ReminderRecord["type"];
+  inApp: boolean;
+  push: boolean;
+}
+
+/** v5 (M7) — preferencias de notificación. */
+export const SCHEMA_V5 = {
+  notificationPreferences: "id, babyId, type, [babyId+type], updatedAt, syncStatus",
+} as const;

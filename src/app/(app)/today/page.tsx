@@ -12,8 +12,8 @@ import { usePrioritizedReminders } from "@/features/priority/use-prioritized-rem
 import { formatAge, greetingForNow } from "@/lib/age";
 import { computeTodayStats } from "@/domain/timeline/today-stats";
 import type { TimelineItem } from "@/domain/timeline/types";
-import type { PrioritizedItem, UrgencyBucket } from "@/domain/priority/priority-engine";
-import { cn } from "@/lib/cn";
+import type { PrioritizedItem } from "@/domain/priority/priority-engine";
+import { UrgencyPill } from "@/features/priority/urgency-pill";
 
 /**
  * Home / Hoy (sección 10 del master doc). Responde: ¿cómo está el
@@ -30,6 +30,9 @@ export default function TodayPage() {
   const sleepPrediction = useSleepPrediction(baby?.id, activeSleep);
   const feedingPrediction = useFeedingPrediction(baby?.id);
   const priorities = usePrioritizedReminders(baby?.id);
+  const urgentReminderCount =
+    priorities?.filter((p) => p.urgencyBucket === "now" || p.urgencyBucket === "overdue")
+      .length ?? 0;
 
   if (baby === undefined) {
     return <TodaySkeleton />;
@@ -61,13 +64,18 @@ export default function TodayPage() {
         >
           <Menu className="h-6 w-6" />
         </button>
-        <button
-          type="button"
-          aria-label="Notificaciones"
-          className="text-text-secondary flex h-10 w-10 items-center justify-center rounded-full"
+        <Link
+          href="/reminders"
+          aria-label="Recordatorios"
+          className="text-text-secondary relative flex h-10 w-10 items-center justify-center rounded-full"
         >
           <Bell className="h-6 w-6" />
-        </button>
+          {urgentReminderCount > 0 ? (
+            <span className="bg-coral rounded-pill absolute top-1 right-1 flex h-4 min-w-4 items-center justify-center px-1 text-[10px] font-bold text-white">
+              {urgentReminderCount}
+            </span>
+          ) : null}
+        </Link>
       </header>
 
       <section className="bg-surface shadow-sammy flex items-center gap-4 rounded-lg p-4">
@@ -227,7 +235,12 @@ function ImportantTodaySection({
 
   return (
     <section className="bg-surface shadow-sammy rounded-lg p-4">
-      <h2 className="text-text-primary mb-2 text-base font-bold">Importante hoy</h2>
+      <div className="mb-2 flex items-center justify-between">
+        <h2 className="text-text-primary text-base font-bold">Importante hoy</h2>
+        <Link href="/reminders" className="text-teal text-xs font-semibold">
+          Ver todos →
+        </Link>
+      </div>
       <ul className="divide-border flex flex-col divide-y">
         {priorities.slice(0, 4).map((item) => (
           <li key={item.id} className="flex items-center justify-between gap-3 py-2.5">
@@ -242,33 +255,6 @@ function ImportantTodaySection({
         ))}
       </ul>
     </section>
-  );
-}
-
-const URGENCY_LABEL: Record<UrgencyBucket, string> = {
-  now: "Ahora",
-  today: "Hoy",
-  upcoming: "Próximo",
-  overdue: "Vencido",
-};
-
-const URGENCY_CLASSES: Record<UrgencyBucket, string> = {
-  now: "bg-coral/15 text-coral",
-  today: "bg-amber/15 text-amber",
-  upcoming: "bg-surface-muted text-text-secondary",
-  overdue: "bg-coral/20 text-coral",
-};
-
-function UrgencyPill({ bucket }: { bucket: UrgencyBucket }) {
-  return (
-    <span
-      className={cn(
-        "rounded-pill shrink-0 px-2.5 py-1 text-xs font-bold",
-        URGENCY_CLASSES[bucket],
-      )}
-    >
-      {URGENCY_LABEL[bucket]}
-    </span>
   );
 }
 

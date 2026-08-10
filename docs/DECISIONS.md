@@ -149,3 +149,33 @@ Consecuencias: `src/db/seed/` es, junto a `src/db/repositories/`, la
 única capa autorizada a importar `@/db/client` directamente — se
 documenta explícitamente para que `backend-security`/`offline-sync`
 (subagentes) no lo marquen como violación al revisar.
+
+## ADR-009 — `LocalFileProvider` guarda `ArrayBuffer`, no `Blob`/`File`
+Fecha: 2026-08-10
+Estado: Aceptada
+Contexto: bug real encontrado por `tests/e2e/health.spec.ts` en el
+proyecto `mobile-safari` (WebKit): guardar un `File` real (del picker
+del sistema, vía `<input type="file">`) directo en IndexedDB fallaba
+de forma consistente y reproducible con
+`UnknownError: Error preparing Blob/File data to be stored in object
+store`. Reproducido en Chromium: no falla — es un límite real de la
+implementación de structured-clone de WebKit para `Blob`/`File`
+"externos" (no así para `Blob`s creados en memoria por la propia
+página).
+Decisión: `src/lib/storage/local-file-provider.ts` convierte el
+`File` a `ArrayBuffer` (`file.arrayBuffer()`) antes de guardarlo;
+`FileBlobRecord.data` es `ArrayBuffer` en vez de `Blob`
+(`src/db/schema.ts`). Al leer, se reconstruye un `Blob` en memoria
+(`new Blob([data], { type: mimeType })`) para `getObjectUrl()` — ese
+`Blob` sí es seguro de crear porque nunca vuelve a pasar por
+IndexedDB.
+Alternativas: (a) detectar el navegador y solo convertir en WebKit —
+más frágil y menos portable que simplemente usar siempre el tipo más
+compatible; (b) usar `FileReader`/base64 — más pesado en memoria y
+tamaño que `ArrayBuffer`.
+Consecuencias: `SCHEMA_V4`/`FileBlobRecord` se definió en esta misma
+sesión sin datos reales todavía, así que el cambio de forma no
+requirió una migración v5 — se corrigió el tipo directamente. Cualquier
+otro código que en el futuro guarde archivos binarios en Dexie debe
+seguir este mismo patrón (`ArrayBuffer` de entrada, `Blob` solo en
+memoria al leer).

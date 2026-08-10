@@ -145,6 +145,15 @@ const consultations = [
     status: "completed",
     nextConsultationAt: daysAgo(-90), // en 90 días
   },
+  {
+    ...babyScoped("demo_consultation_2"),
+    scheduledAt: daysAgo(-90),
+    specialty: "Pediatría",
+    professional: "Dr. Alejandro Torres",
+    center: "Centro Médico Infantil",
+    reason: "Control de los 5 meses",
+    status: "scheduled",
+  },
 ];
 
 const exams = [
@@ -154,6 +163,27 @@ const exams = [
     status: "requested",
     requestedAt: daysAgo(4),
     sourceConsultationId: "demo_consultation_1",
+  },
+];
+
+const treatments = [
+  {
+    ...babyScoped("demo_treatment_1"),
+    medicationName: "Vitamina D",
+    instructionText: "Según indicación de pediatría del control de rutina",
+    doseText: "400 UI",
+    frequencyText: "Una vez al día",
+    startedAt: daysAgo(4),
+  },
+];
+
+const vaccinations = [
+  {
+    ...babyScoped("demo_vaccination_1"),
+    vaccine: "Pentavalente",
+    dose: "2da dosis",
+    administeredAt: daysAgo(28),
+    institution: "Centro Médico Infantil",
   },
 ];
 
@@ -187,6 +217,8 @@ const fixture = {
   growthMeasurements,
   consultations,
   exams,
+  treatments,
+  vaccinations,
   reminders,
 };
 

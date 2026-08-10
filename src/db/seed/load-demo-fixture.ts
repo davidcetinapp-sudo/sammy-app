@@ -10,6 +10,8 @@ import type {
   GrowthMeasurementRecord,
   ReminderRecord,
   SleepSessionRecord,
+  TreatmentRecord,
+  VaccinationRecord,
 } from "@/db/schema";
 
 /**
@@ -31,6 +33,8 @@ const demoFixture = demoFixtureJson as unknown as {
   growthMeasurements: GrowthMeasurementRecord[];
   consultations: ConsultationRecord[];
   exams: ExamRecord[];
+  treatments: TreatmentRecord[];
+  vaccinations: VaccinationRecord[];
   reminders: ReminderRecord[];
 };
 
@@ -60,6 +64,8 @@ export async function loadDemoFixture(): Promise<void> {
       db.growthMeasurements,
       db.consultations,
       db.exams,
+      db.treatments,
+      db.vaccinations,
       db.reminders,
     ],
     async () => {
@@ -71,6 +77,8 @@ export async function loadDemoFixture(): Promise<void> {
       await db.growthMeasurements.bulkPut(demoFixture.growthMeasurements);
       await db.consultations.bulkPut(demoFixture.consultations);
       await db.exams.bulkPut(demoFixture.exams);
+      await db.treatments.bulkPut(demoFixture.treatments);
+      await db.vaccinations.bulkPut(demoFixture.vaccinations);
       await db.reminders.bulkPut(demoFixture.reminders);
     },
   );

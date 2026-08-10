@@ -308,3 +308,31 @@ export const SCHEMA_V2 = {
 export const SCHEMA_V3 = {
   events: "id, babyId, occurredAt, updatedAt, syncStatus",
 } as const;
+
+/**
+ * Archivo local para `LocalFileProvider` (docs/ARCHITECTURE.md,
+ * "Providers desacoplados"). Solo contiene el archivo en sí — los
+ * metadatos médicos viven en `documents` (tabla de dominio, v2), que
+ * referencia esto por `storageRef`. Separado para no duplicar bytes
+ * pesados en cada `bulkPut`/sync de metadatos.
+ *
+ * Se guarda como `ArrayBuffer`, no como `Blob`/`File` directo: WebKit
+ * (Safari) puede fallar al clonar un `Blob`/`File` real (originado en
+ * el picker del sistema) al escribirlo en IndexedDB — "UnknownError:
+ * Error preparing Blob/File data to be stored in object store",
+ * reproducido en `tests/e2e/health.spec.ts`. `ArrayBuffer` es el tipo
+ * estructurado-clonable más compatible entre navegadores; el `Blob`
+ * se reconstruye al leer (`local-file-provider.ts`).
+ */
+export interface FileBlobRecord {
+  id: string;
+  data: ArrayBuffer;
+  mimeType: string;
+  fileName: string;
+  createdAt: string;
+}
+
+/** v4 (M5) — almacenamiento local de archivos para Documentos. */
+export const SCHEMA_V4 = {
+  fileBlobs: "id, createdAt",
+} as const;

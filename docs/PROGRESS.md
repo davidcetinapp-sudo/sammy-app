@@ -5,28 +5,30 @@
 
 ## Milestone actual
 
-**M5 — Salud** (M4 cerrado; ver "Terminadas")
+**M6 — IA médica asistiva** (M5 cerrado; ver "Terminadas")
 
 ## En curso
 
-- [ ] M5-01 — Health hub real: reemplazar los destinos deshabilitados de `/health` con las secciones navegables (Consultas, Exámenes, Tratamientos, Vacunas, Crecimiento, Documentos)
+- [ ] M6-01 — `src/ai/providers/types.ts` + `mock.ts`: interfaz `AiProvider` desacoplada y proveedor mock determinístico para dev/tests
 
-## Pendientes P0 (bloquean cierre de M5)
+## Pendientes P0 (bloquean cierre de M6)
 
-- [ ] M5-02 — Consultas: CRUD completo con estados (programada/realizada/cancelada/reprogramada), indicaciones, archivos asociados
-- [ ] M5-03 — Exámenes: ciclo solicitado→programado→realizado→resultado cargado→revisado
-- [ ] M5-04 — Tratamientos + administración de medicamentos (UI "Día X de Y", cumplimiento) — dosis solo si fue confirmada, nunca calculada (docs/AI_SAFETY.md)
-- [ ] M5-05 — Vacunas (registro, próxima dosis)
-- [ ] M5-06 — Crecimiento: registro + gráficas históricas (peso/talla/PC)
-- [ ] M5-07 — Documentos: metadatos, tipos, hash, hasta aquí sin IA (extracción real es M6)
-- [ ] M5-08 — Preguntas para el profesional (`+ Preguntar en próxima consulta`)
+- [ ] M6-02 — Schema Zod del contrato `MedicalDocumentExtraction` (sección 26 del master doc) + validación estricta
+- [ ] M6-03 — `document-extractor.ts`: documento → provider → validación de schema → borrador (nunca escribe directo)
+- [ ] M6-04 — Pantalla de revisión/confirmación humana: dato + evidencia + confidence + editar/aceptar/descartar, checkbox obligatorio para medicamentos
+- [ ] M6-05 — `followup-engine.ts`: genera pendientes con `sourceId` trazable tras confirmación (nunca antes)
+- [ ] M6-06 — `summary-engine.ts`: resumen para consulta separando registrado/indicado/estimado (reutiliza `daily-summary.ts` de M4)
+- [ ] M6-07 — Proveedor Gemini real (server-side, endpoint propio) — bloqueado por falta de `GEMINI_API_KEY`; se implementa contra el mock hasta que el usuario la provea
+- [ ] M6-08 — Tests adversariales (documento ambiguo, instrucción contradictoria, texto no médico) + E2E del flujo completo con mock
 
 ## Pendientes P1
 
 - [ ] M3-P1-a — Timestamps editables / registro retroactivo (backfill) en sueño y alimentación — hoy los formularios solo registran "ahora mismo"
 - [ ] M3-P1-b — Favoritos/uso frecuente en el registro rápido
-- [ ] M4-P1-a — Superficie de UI para `buildDailySummary` (`src/domain/summary/daily-summary.ts`) — el motor existe y está testeado, pero hoy nada lo renderiza; Today ya cubre el caso de uso en tiempo real, un "resumen diario" dedicado (para compartir/exportar) encaja mejor junto a M10 (Reportes) o como pantalla propia en M5
-- [ ] M6 completo — ver desglose abajo
+- [ ] M4-P1-a — Superficie de UI para `buildDailySummary` (`src/domain/summary/daily-summary.ts`) — el motor existe y está testeado; M6-06 lo reutiliza para el resumen de consulta, que sí es una superficie real
+- [ ] M5-P1-a — UI de administración de medicamentos ("Día X de Y", completado/omitido) sobre `medication-administration-repository.ts` (repositorio listo, sin pantalla propia) — natural de construir junto a M6 cuando un tratamiento pueda venir de una indicación confirmada por IA
+- [ ] M5-P1-b — Hash de archivo en `documents` (campo `hash` existe en el schema, no se calcula todavía)
+- [ ] M7 completo — ver desglose abajo
 
 ## Pendientes P2
 
@@ -93,6 +95,21 @@
 - [x] 24 tests unitarios nuevos para los motores de M4 (stats, sleep, feeding, priority, daily-summary) — 69 tests totales en el proyecto
 - [x] Verificación manual en navegador real: "Próximo" muestra "Siesta estimada: 12:36 p.m. – 01:06 p.m." con badge morado "Estimado" y confianza calculada; "Importante hoy" muestra "Realizar hemograma" (Indicado, Hoy) y "Registrar peso semanalmente" (Indicado, Próximo) desde los recordatorios reales del fixture
 - [x] `npm run quality -- --e2e` PASS completo tras M4 — 2026-08-10
+- [x] M5-01 — Health hub real (`/health`): 6 tiles navegables (ya no deshabilitados), "Seguimiento" con conteos reales, "Próxima consulta" + "Preparar consulta", contador de preguntas pendientes
+- [x] M5-02 — Consultas: crear + listar con estado (programada/completada/cancelada/reprogramada), motivo, conclusiones
+- [x] M5-03 — Exámenes: ciclo completo solicitado→programado→realizado→resultado cargado→revisado con botón de avance y alerta visual de "pendiente de revisión"
+- [x] M5-04 (parcial) — Tratamientos: creación manual con texto de indicación + dosis/frecuencia/duración tal como fueron dadas — SAMMY nunca calcula. Administración diaria/cumplimiento ("Día X de Y") queda como P1 (repositorio listo, sin UI)
+- [x] M5-05 — Vacunas: registro + lista
+- [x] M5-06 — Crecimiento: formulario + `GrowthChart` (SVG propio siguiendo el skill de dataviz: marca fina, etiqueta directa, tooltip por punto, sin dual-axis) con selector de métrica (peso/talla/perímetro cefálico)
+- [x] M5-07 (parcial) — Documentos: subida real con `LocalFileProvider`, metadatos, previsualización de imágenes, descarga — hash de archivo queda como P1
+- [x] M5-08 — Preguntas para el profesional: crear + lista de pendientes/respondidas
+- [x] Categorías de registro rápido de M1 (growth/consultation/exam/vaccine/document/medication) ahora redirigen a los formularios reales de M5 en vez del placeholder
+- [x] `FileStorageProvider`/`LocalFileProvider` (docs/ARCHITECTURE.md, sección 5/23 del master doc) implementado sobre IndexedDB
+- [x] **Bug real encontrado y corregido** (ADR-009): WebKit fallaba al guardar un `File` real en IndexedDB (`UnknownError: Error preparing Blob/File data...`) — reproducido de forma consistente por `tests/e2e/health.spec.ts` en el proyecto `mobile-safari`, invisible en Chromium. `LocalFileProvider` ahora guarda `ArrayBuffer` en vez de `Blob`/`File` directo
+- [x] `playwright.config.ts`: workers serializados a 1 en local tras diagnosticar que el paralelismo alto causaba carreras de hidratación en React bajo esta máquina — ver `docs/RISKS.md`
+- [x] 3 tests de integración nuevos (`health-repositories.test.ts`) + 8 E2E nuevos (`health.spec.ts`) — 72 unit+integration, 28 E2E en 2 navegadores
+- [x] Verificación manual en navegador real: recorrido completo del hub de Salud, gráfica de crecimiento con datos del fixture, consulta próxima con "Preparar consulta"
+- [x] `npm run quality -- --e2e` PASS completo tras M5 (28/28 E2E) — 2026-08-10
 
 ## Bloqueos externos
 
@@ -175,9 +192,15 @@ M0-13). Verificaciones manuales registradas arriba en "Terminadas"._
 > tiempo real; una vista de resumen dedicada (para compartir/exportar)
 > se hace junto a M10 (Reportes) para no duplicar UI.
 
-### M5 — Salud
+### M5 — Salud ✅ (cerrado 2026-08-10)
 
-- [ ] Health hub, Consultas, Exámenes, Tratamientos, Vacunas, Crecimiento, Documentos, Preguntas para el profesional
+- [x] Health hub, Consultas, Exámenes, Tratamientos, Vacunas, Crecimiento, Documentos, Preguntas para el profesional
+
+> Nota de alcance M5: administración diaria de medicamentos ("Día X de
+> Y", cumplimiento) y hash de documento quedan como P1 explícitos — el
+> resto de cada sección está completo y verificado con E2E real,
+> incluyendo un bug de compatibilidad con WebKit encontrado y corregido
+> (ADR-009).
 
 ### M6 — IA médica asistiva
 

@@ -16,7 +16,8 @@
 | `next build` con Turbopack + Serwist incompatibles                                           | Alta (conocido) | Bajo              | Uso de `--webpack` explícito (ADR-001)                                                                                       | Resuelto                                                   |
 | Firebase/Gemini sin credenciales durante desarrollo                                          | Alta            | Bajo              | Adapters + mocks + variables documentadas en `.env.example`; bloqueo registrado en PROGRESS.md, desarrollo continúa          | Vigente — ver PROGRESS.md                                  |
 
-| E2E flaky en mobile-safari con alta contención de workers en paralelo (hidratación de React lenta en la máquina de desarrollo) | Media | Bajo | `playwright.config.ts`: workers limitados a 4 en local + 1 reintento local (un fallo consistente sigue rompiendo el gate) | Mitigado (M3) |
+| E2E flaky en mobile-safari con alta contención de workers en paralelo (hidratación de React lenta en la máquina de desarrollo) | Media | Bajo | `playwright.config.ts`: workers serializados a 1 en local + 1 reintento + `expect.timeout` 10s (un fallo consistente sigue rompiendo el gate) | Mitigado (M3/M5) |
+| WebKit (Safari real, no solo el E2E) puede fallar al guardar un `File` real del picker directo en IndexedDB (`UnknownError: Error preparing Blob/File data...`) | Media | Alto (Documentos inutilizable en Safari) | `LocalFileProvider` guarda `ArrayBuffer` en vez de `Blob`/`File` (ADR-009); encontrado y corregido gracias a `tests/e2e/health.spec.ts` corriendo en el proyecto `mobile-safari` | Corregido (M5) |
 
 Cada riesgo se revisa al cerrar el milestone donde su mitigación
 aplica (ver `docs/PROGRESS.md`).

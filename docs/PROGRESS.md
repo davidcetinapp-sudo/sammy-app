@@ -5,18 +5,18 @@
 
 ## Milestone actual
 
-**M9 — Calma** (M8 cerrado; ver "Terminadas")
+**M10 — Reportes** (M9 cerrado; ver "Terminadas")
 
 ## En curso
 
-- [ ] M9-01 — Biblioteca de sonidos offline (assets + reproductor)
+- [ ] M10-01 — Motor de reporte de consulta en PDF (reutiliza `summary-engine.ts` de M6)
 
-## Pendientes P0 (bloquean cierre de M9)
+## Pendientes P0 (bloquean cierre de M10)
 
-- [ ] M9-02 — Timer de sesión de calma + favoritos
-- [ ] M9-03 — Feedback ("¿ayudó?") ligado a `calmSessions` (tabla ya existe desde M2)
-- [ ] M9-04 — `CryDetectionProvider` abstracto, experimental, feature-flagged (`NEXT_PUBLIC_ENABLE_CRY_DETECTION`) — solo activo en foreground, consentimiento explícito, indicador visible, nunca graba permanentemente
-- [ ] M9-05 — Tests + E2E del ciclo completo (reproducir → timer → feedback → favorito)
+- [ ] M10-02 — Reporte de crecimiento en PDF (curva + tabla de mediciones)
+- [ ] M10-03 — Reporte de seguimiento (instrucciones/tratamientos/exámenes pendientes vs. completados)
+- [ ] M10-04 — Leyenda Registrado/Indicado/Estimado visible en cada PDF (sección 3 del master doc, no solo en pantalla)
+- [ ] M10-05 — Tests + E2E de generación y descarga de cada reporte
 
 ## Pendientes P1
 
@@ -30,6 +30,8 @@
 - [ ] M7-P1-b — `userPinnedWeight` en `priority-engine.ts` sigue en 0 (fijar manualmente un recordatorio) — ahora que M8 define quién puede hacerlo (Owner), falta la UI
 - [ ] M8-P1-a — `hasPermission()` (`src/domain/permissions/permission-model.ts`) solo se aplica hoy en `/family` (invitar/revocar es Owner-only) — los formularios de registro/salud (M3/M5/M6) todavía no consultan permisos por área; un `viewer`/`caregiver` sin acceso a una sección puede navegar y editarla igual. Enforcement completo por pantalla queda pendiente, documentado explícitamente para no fingir un modelo de permisos más estricto del que existe hoy
 - [ ] M8-P1-b — Invitación multi-dispositivo real (Firestore) — hoy M8 solo soporta "dispositivo compartido" (ADR-012); bloqueado por Firebase, ver "Bloqueos externos"
+- [ ] M9-P1-a — Modelo real de clasificación de llanto — hoy `CryDetectionProvider` solo tiene el mock (permiso de micrófono real, sin análisis de audio); sección 36 exige explícitamente no simular que funciona en producción, así que se deja como experimental hasta que exista un modelo viable
+- [ ] M11 completo — ver desglose abajo
 - [ ] M10 completo — ver desglose abajo
 
 ## Pendientes P2
@@ -146,6 +148,16 @@
 - [x] M8-05 — Tests: 11 casos unitarios/integración (`permission-model.test.ts`, `family-repositories.test.ts`) + 4 E2E reales (`tests/e2e/family.spec.ts`, chromium + mobile-safari): el creador es Owner, invitar→unirse concede acceso, una invitación no se puede reusar, el Owner puede revocar acceso
 - [x] **Bug real encontrado y corregido durante los E2E**: el mensaje tras unirse exitosamente reutilizaba el mismo título ("Invitación usada") que el caso de reintento de una invitación ya usada — confuso para quien se acaba de unir por primera vez. Separado en dos estados distintos (`joined` → "¡Listo!" / `invitation.usedAt` → "Invitación usada")
 - [x] `npm run quality -- --e2e` PASS completo tras M8 (128 unit+integration, 48 E2E) — 2026-08-10
+- [x] M9-01 — `src/lib/audio/noise-synth.ts`: 5 sonidos (ruido blanco, lluvia, latidos, océano, ambiente) sintetizados en vivo con Web Audio API — cero archivos de terceros, funciona offline por diseño, no por caché (sección 35 del master doc)
+- [x] `src/domain/calm/sound-library.ts` + `calm-repository.ts` (`calmSessions` existía desde M2 sin repositorio propio)
+- [x] M9-02 — `/calm`: reproductor con timer en vivo, selector de duración (continuo/5/15/30 min) con auto-stop
+- [x] M9-03 — Feedback "¿te ayudó?" al detener una sesión, ligado a `CalmSessionRecord.helped`
+- [x] `src/domain/calm/favorite-ranking.ts`: "aprendizaje de sonidos" (sección 37) — badge "Favorito" calculado por proporción de feedback positivo, nunca antes de tener al menos 2 respuestas (nunca inventa una preferencia de un solo dato)
+- [x] M9-04 — `CryDetectionProvider` (`src/lib/cry-detection/`): interfaz desacoplada + `mock-provider.ts` que pide permiso de micrófono real pero nunca analiza audio (sección 36: "no simular que está funcionando en producción"), `/calm/cry-detection` con consentimiento, indicador de escucha permanente, acción "reproducir favorito"/"registrar evento", todo gateado por `NEXT_PUBLIC_ENABLE_CRY_DETECTION`
+- [x] **Bug real de entorno de pruebas encontrado y corregido (ADR-013)**: el WebKit que empaqueta Playwright no expone `AudioContext` en absoluto (confirmado con `page.evaluate` directo) — no es un bug de Safari real. `playCalmSound()` ahora lanza un error capturable en vez de fallar en silencio; la UI lo muestra sin crear una `CalmSessionRecord` fantasma; el registro solo se crea después de que la reproducción arrancó con éxito
+- [x] M9-05 — Tests: 8 unit/integración (`favorite-ranking.test.ts`, `calm-repository.test.ts`, `cry-detection-mock-provider.test.ts`) + 6 E2E reales (`tests/e2e/calm.spec.ts`: reproducir con timer, favorito por feedback repetido, degradación sin Web Audio forzada de forma determinística, detector de llanto deshabilitado sin flag) — 2 tests se saltan (`test.skip`, no fallan) en mobile-safari por la limitación de entorno ya documentada
+- [x] `/today`: tarjeta "Calma" (icono, no mascota inventada — sección 0.12/74 del master doc, ADR-006) enlaza a `/calm`
+- [x] `npm run quality -- --e2e` PASS completo tras M9 (139 unit+integration, 46 E2E ejecutados + 2 skip documentado) — 2026-08-10
 
 ## Bloqueos externos
 
@@ -170,6 +182,10 @@
   invitación solo es visible en el mismo dispositivo/navegador que la
   generó (ADR-012). El modelo de datos ya está listo para sincronizar
   cuando exista Firestore — no bloquea M8 ni milestones posteriores.
+- **Modelo real de detección de llanto**: no hay un clasificador
+  on-device integrado (requeriría elegir/descargar/licenciar un
+  modelo — decisión del usuario). `CryDetectionProvider` mock cubre
+  toda la UI/permisos/flujo; no bloquea M9 ni milestones posteriores.
 - **Cloud Storage / Vercel / dominio**: decisiones de costo/despliegue
   real quedan para M12 (Release), requieren decisión del usuario.
 
@@ -294,9 +310,17 @@ M0-13). Verificaciones manuales registradas arriba en "Terminadas"._
 > (formularios de M3/M5/M6) todavía no consulta `hasPermission()` —
 > documentado explícitamente como P1 (M8-P1-a) en vez de fingido.
 
-### M9 — Calma
+### M9 — Calma ✅ (cerrado 2026-08-10)
 
-- [ ] Sonidos offline, timer, favoritos, feedback, `CryDetectionProvider` (experimental, feature-flagged)
+- [x] Sonidos offline (sintetizados, no descargados), timer, favoritos (aprendidos de feedback), feedback, `CryDetectionProvider` (experimental, feature-flagged)
+
+> Nota de alcance M9: los 5 sonidos son generados en vivo con Web
+> Audio API, no archivos — cumple literalmente "no descargar
+> contenido con copyright sin licencia" (sección 35). El detector de
+> llanto sigue sin modelo real de clasificación (sección 36 exige
+> explícitamente no simular que funciona en producción sin uno) —
+> toda la UI/permisos/consentimiento/indicador está lista para
+> conectar un modelo real cuando el usuario decida cuál usar.
 
 ### M10 — Reportes
 

@@ -293,3 +293,40 @@ de Firebase. El modelo de datos (`CaregiverRecord`/`InvitationRecord`/
 `InvitationRecord` se vuelve visible en un segundo dispositivo (hoy:
 compartiendo la URL manualmente; con Firestore: sincronizado
 automáticamente).
+
+## ADR-013 — Sonidos de Calma sintetizados con Web Audio API, sin archivos de audio
+
+Fecha: 2026-08-10
+Estado: Aceptada
+Contexto: sección 35 del master doc pide ruido blanco, lluvia,
+latidos, océano y ambiente, con la restricción explícita "usar audios
+propios/libres de uso... no descargar contenido con copyright sin
+licencia". No hay assets de audio en el repo (`public/sounds/` no
+existe) y no hay forma de obtener audio de terceros con licencia clara
+sin intervención del usuario.
+Decisión: `src/lib/audio/noise-synth.ts` genera los 5 sonidos en vivo
+con Web Audio API (`AudioContext`, `BufferSource` con ruido blanco
+propio, filtros, osciladores) — cero archivos, cero descargas, "audio
+propio" en el sentido más literal posible. Funciona offline por
+construcción, no por caché.
+Alternativas: (a) pedirle al usuario que suba sus propios archivos de
+audio — más trabajo de UX para un M9 que debe funcionar desde el
+primer uso; (b) generar los buffers en un Web Worker — innecesario
+para 5 sonidos de esta complejidad.
+Consecuencias — **bug real de entorno de pruebas encontrado por
+E2E**: el WebKit que empaqueta Playwright (proyecto `mobile-safari`)
+no expone `AudioContext` ni `webkitAudioContext` en absoluto —
+confirmado con `page.evaluate` directo, sin pasar por el código de
+SAMMY. Esto es una limitación del build de WebKit de Playwright para
+pruebas headless, no de Safari real (que soporta `AudioContext` sin
+prefijo desde 14.1). Se mantiene el fallback a `webkitAudioContext`
+(correcto para Safari real, inofensivo aquí) y se maneja como un
+error real y recuperable: `playCalmSound()` puede lanzar, la UI lo
+captura y muestra un mensaje claro sin crear una `CalmSessionRecord`
+fantasma (el registro solo se crea DESPUÉS de que la reproducción
+arrancó con éxito). `tests/e2e/calm.spec.ts` saltea (`test.skip`) los
+casos que requieren audio real cuando detecta que el navegador no lo
+soporta, y prueba el camino de error de forma determinística
+forzando la ausencia de `AudioContext` vía `page.addInitScript` en
+cualquier navegador — así el fallback se prueba de verdad sin
+depender de que un runner específico carezca de audio por casualidad.

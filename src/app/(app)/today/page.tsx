@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import Image from "next/image";
-import { Bell, Menu, Moon, Sparkles } from "lucide-react";
+import { Bell, Menu, Moon, Sparkles, Waves } from "lucide-react";
 import { usePrimaryBaby } from "@/features/baby/use-primary-baby";
 import { useTimeline } from "@/features/history/use-timeline";
 import { useActiveSleepSession } from "@/features/sleep/use-active-sleep-session";
@@ -204,6 +204,21 @@ export default function TodayPage() {
           </div>
         )}
       </section>
+
+      <Link
+        href="/calm"
+        className="bg-surface shadow-sammy flex items-center gap-3 rounded-lg p-4"
+      >
+        <div className="bg-purple/15 flex h-10 w-10 shrink-0 items-center justify-center rounded-full">
+          <Waves className="text-purple h-5 w-5" />
+        </div>
+        <div className="flex-1">
+          <p className="text-text-primary text-sm font-bold">Calma</p>
+          <p className="text-text-secondary text-xs">
+            Ruido blanco, lluvia, océano y más — funciona sin conexión.
+          </p>
+        </div>
+      </Link>
     </div>
   );
 }

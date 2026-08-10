@@ -359,3 +359,53 @@ export interface NotificationPreferenceRecord extends SyncEnvelope {
 export const SCHEMA_V5 = {
   notificationPreferences: "id, babyId, type, [babyId+type], updatedAt, syncStatus",
 } as const;
+
+// ---------------------------------------------------------------------------
+// v6 (M8) — cuidadores, invitaciones, roles y permisos (sección 40 del master doc)
+// ---------------------------------------------------------------------------
+
+export type CaregiverRole = "owner" | "caregiver" | "viewer";
+
+/** Las 6 áreas de permiso granular definidas en la sección 40 del master doc. */
+export type PermissionArea =
+  "routine" | "growth" | "health" | "documents" | "treatments" | "settings";
+
+export type PermissionMap = Record<PermissionArea, boolean>;
+
+/**
+ * Un miembro de la familia con acceso a los datos de un bebé. `owner`
+ * tiene acceso total siempre (no editable); `caregiver`/`viewer` están
+ * acotados por `permissions` — ver `src/domain/permissions/permission-model.ts`
+ * para la semántica exacta (view vs. edit) y `hasPermission()`.
+ * `invitedBy` es quien generó la invitación que este registro
+ * confirmó — distinto de `SyncEnvelope.createdBy`, que aquí es el
+ * propio usuario invitado (es él quien crea su registro al aceptar).
+ */
+export interface CaregiverRecord extends SyncEnvelope {
+  familyId: string;
+  userId: string;
+  displayName?: string;
+  role: CaregiverRole;
+  permissions: PermissionMap;
+  invitedBy?: string;
+}
+
+/**
+ * Invitación de un solo uso, identificada por su propio `id` (el
+ * "código" a compartir es la URL `/join/<id>`, no un campo separado —
+ * evita duplicar una clave que ya es única). `SyncEnvelope.createdBy`
+ * es quien invitó.
+ */
+export interface InvitationRecord extends SyncEnvelope {
+  familyId: string;
+  role: CaregiverRole;
+  permissions: PermissionMap;
+  expiresAt?: string;
+  usedAt?: string;
+  usedByUserId?: string;
+}
+
+export const SCHEMA_V6 = {
+  caregivers: "id, familyId, userId, [familyId+userId], updatedAt, syncStatus",
+  invitations: "id, familyId, usedAt, updatedAt, syncStatus",
+} as const;

@@ -1,5 +1,12 @@
 import Dexie, { type EntityTable } from "dexie";
-import { SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4, SCHEMA_V5 } from "./schema";
+import {
+  SCHEMA_V1,
+  SCHEMA_V2,
+  SCHEMA_V3,
+  SCHEMA_V4,
+  SCHEMA_V5,
+  SCHEMA_V6,
+} from "./schema";
 import type {
   BabyRecord,
   FamilyRecord,
@@ -26,6 +33,8 @@ import type {
   NoteEventRecord,
   FileBlobRecord,
   NotificationPreferenceRecord,
+  CaregiverRecord,
+  InvitationRecord,
 } from "./schema";
 
 /**
@@ -60,6 +69,8 @@ export class SammyDatabase extends Dexie {
   events!: EntityTable<NoteEventRecord, "id">;
   fileBlobs!: EntityTable<FileBlobRecord, "id">;
   notificationPreferences!: EntityTable<NotificationPreferenceRecord, "id">;
+  caregivers!: EntityTable<CaregiverRecord, "id">;
+  invitations!: EntityTable<InvitationRecord, "id">;
 
   constructor(name = "sammy-db") {
     super(name);
@@ -68,6 +79,7 @@ export class SammyDatabase extends Dexie {
     this.version(3).stores(SCHEMA_V3);
     this.version(4).stores(SCHEMA_V4);
     this.version(5).stores(SCHEMA_V5);
+    this.version(6).stores(SCHEMA_V6);
   }
 }
 

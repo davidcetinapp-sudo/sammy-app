@@ -255,3 +255,41 @@ generar una expectativa falsa en el usuario. Migrar a push remoto real
 más adelante no rompe esta capa: `showReminderNotification()` seguiría
 siendo el mismo punto de salida, solo cambiaría quién lo dispara (un
 `push` event del SW en vez de `useReminderPushWatcher`).
+
+## ADR-012 — Invitaciones de familia como "dispositivo compartido", no multi-dispositivo real
+
+Fecha: 2026-08-10
+Estado: Aceptada
+Contexto: sección 40 del master doc pide cuidadores, roles, permisos e
+invitaciones. Sin Firebase configurado (bloqueo externo, ver
+`docs/PROGRESS.md`), no existe backend que sincronice una invitación
+entre dos dispositivos físicos distintos — eso requeriría Firestore
+real. La sección 46 (privacidad) sí describe un escenario que SAMMY
+puede soportar hoy sin backend: "Dispositivo confiable" — varios
+cuidadores usando el mismo dispositivo/navegador.
+Decisión: `CaregiverRecord`/`InvitationRecord` (schema v6) modelan el
+caso real y completo de "un dispositivo, varias sesiones locales":
+cada persona tiene su propio `sammy_local_user_id` en `localStorage`
+(ya existente desde M1), pero comparten la misma base Dexie (mismo
+`familyId`/`babyId`). Una invitación se identifica por su propio `id`
+(no un campo `code` separado) y se comparte como URL `/join/<id>` —
+quien la abre en esa sesión local crea su `CaregiverRecord` y la
+invitación queda consumida (un solo uso). `useCurrentCaregiver()`
+resuelve el rol/permisos efectivos del usuario activo; si la familia
+todavía no tiene ningún `CaregiverRecord` (familias creadas antes de
+M8, o el fixture demo, que no declara "quién" lo usa), el usuario del
+dispositivo actual se trata como Owner implícito — es la única persona
+usando esos datos, negarle acceso sería peor que asumir lo obvio.
+Alternativas: (a) simular multi-dispositivo con Firestore falso —
+descartado, generaría falsa confianza en algo que no funciona sin
+backend real; (b) bloquear todo M8 hasta que exista Firebase — viola
+la regla de no bloquear desarrollo por credenciales faltantes, y el
+caso "dispositivo compartido" es genuinamente útil hoy (ej. ambos
+padres en la misma tablet).
+Consecuencias: `docs/PROGRESS.md` documenta explícitamente que la
+sincronización multi-dispositivo real de invitaciones queda pendiente
+de Firebase. El modelo de datos (`CaregiverRecord`/`InvitationRecord`/
+`PermissionArea`) no cambia cuando eso llegue — solo cambia cómo un
+`InvitationRecord` se vuelve visible en un segundo dispositivo (hoy:
+compartiendo la URL manualmente; con Firestore: sincronizado
+automáticamente).

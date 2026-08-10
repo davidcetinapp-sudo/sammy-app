@@ -2,12 +2,18 @@
 
 import Link from "next/link";
 import Image from "next/image";
-import { Settings as SettingsIcon } from "lucide-react";
+import { ChevronRight, Settings as SettingsIcon, Users } from "lucide-react";
+import { useLiveQuery } from "dexie-react-hooks";
 import { usePrimaryBaby } from "@/features/baby/use-primary-baby";
+import { listCaregiversForFamily } from "@/db/repositories/caregiver-repository";
 import { formatAge } from "@/lib/age";
 
 export default function ProfilePage() {
   const baby = usePrimaryBaby();
+  const caregivers = useLiveQuery(
+    async () => (baby ? listCaregiversForFamily(baby.familyId) : []),
+    [baby?.familyId],
+  );
 
   return (
     <div className="flex flex-col gap-5">
@@ -44,12 +50,27 @@ export default function ProfilePage() {
         <p className="text-text-secondary text-sm">Cargando perfil…</p>
       )}
 
-      <section className="border-border bg-surface rounded-lg border border-dashed p-4">
-        <h2 className="text-text-primary text-base font-bold">Cuidadores</h2>
-        <p className="text-text-secondary mt-1 text-sm">
-          Invitar cuidadores y gestionar permisos llega en M8 (Familia).
-        </p>
-      </section>
+      <Link
+        href="/family"
+        className="bg-surface shadow-sammy flex items-center justify-between gap-3 rounded-lg p-4"
+      >
+        <div className="flex items-center gap-3">
+          <Users className="text-teal h-5 w-5" />
+          <div>
+            <h2 className="text-text-primary text-base font-bold">
+              Familia y cuidadores
+            </h2>
+            <p className="text-text-secondary mt-0.5 text-sm">
+              {caregivers === undefined
+                ? "Cargando…"
+                : caregivers.length <= 1
+                  ? "Solo tú por ahora — invita a alguien más"
+                  : `${caregivers.length} personas con acceso`}
+            </p>
+          </div>
+        </div>
+        <ChevronRight className="text-text-secondary h-5 w-5 shrink-0" />
+      </Link>
 
       <section className="border-border bg-surface rounded-lg border border-dashed p-4">
         <h2 className="text-text-primary text-base font-bold">Logros</h2>

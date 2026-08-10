@@ -7,6 +7,9 @@ import { useTheme } from "next-themes";
 import { useAuth } from "@/features/auth/auth-context";
 import { createFamily } from "@/db/repositories/family-repository";
 import { createBaby } from "@/db/repositories/baby-repository";
+import { createCaregiver } from "@/db/repositories/caregiver-repository";
+import { logAuditEvent } from "@/db/repositories/audit-repository";
+import { defaultPermissionsForRole } from "@/domain/permissions/permission-model";
 import { loadDemoFixture } from "@/db/seed/load-demo-fixture";
 import { isFirebaseConfigured } from "@/lib/firebase/config";
 import { cn } from "@/lib/cn";
@@ -86,6 +89,28 @@ export function OnboardingWizard() {
           birthDate: data.stage !== "prenatal" ? data.birthDate : undefined,
           dueDate: data.stage === "prenatal" ? data.dueDate : undefined,
           timezone: data.timezone,
+        },
+        session.uid,
+      );
+      // Quien crea la familia es su Owner (sección 40 del master doc)
+      // — sin esto, /family no tendría ningún CaregiverRecord real
+      // hasta la primera invitación.
+      const caregiver = await createCaregiver(
+        {
+          familyId: family.id,
+          userId: session.uid,
+          displayName: session.displayName ?? undefined,
+          role: "owner",
+          permissions: defaultPermissionsForRole("owner"),
+        },
+        session.uid,
+      );
+      await logAuditEvent(
+        {
+          familyId: family.id,
+          action: "cuidador_agregado",
+          entityType: "caregiver",
+          entityId: caregiver.id,
         },
         session.uid,
       );

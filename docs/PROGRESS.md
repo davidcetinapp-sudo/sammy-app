@@ -5,18 +5,18 @@
 
 ## Milestone actual
 
-**M8 — Familia** (M7 cerrado; ver "Terminadas")
+**M9 — Calma** (M8 cerrado; ver "Terminadas")
 
 ## En curso
 
-- [ ] M8-01 — Modelo de cuidadores/roles (`CaregiverRecord`, permisos por baby/family)
+- [ ] M9-01 — Biblioteca de sonidos offline (assets + reproductor)
 
-## Pendientes P0 (bloquean cierre de M8)
+## Pendientes P0 (bloquean cierre de M9)
 
-- [ ] M8-02 — Invitar cuidador (enlace/código; sin backend real hasta que exista Firebase, ver "Bloqueos externos" — implementar el flujo completo contra almacenamiento local/mock)
-- [ ] M8-03 — Roles y permisos granulares (ver/editar por sección; quién puede confirmar indicaciones de IA)
-- [ ] M8-04 — Auditoría (`auditEvents`, tabla ya existe desde M2 sin productor real todavía) — registrar acciones sensibles (confirmar extracción de IA, cambiar tratamiento, invitar/remover cuidador)
-- [ ] M8-05 — Tests + E2E de invitación → aceptación → permisos aplicados
+- [ ] M9-02 — Timer de sesión de calma + favoritos
+- [ ] M9-03 — Feedback ("¿ayudó?") ligado a `calmSessions` (tabla ya existe desde M2)
+- [ ] M9-04 — `CryDetectionProvider` abstracto, experimental, feature-flagged (`NEXT_PUBLIC_ENABLE_CRY_DETECTION`) — solo activo en foreground, consentimiento explícito, indicador visible, nunca graba permanentemente
+- [ ] M9-05 — Tests + E2E del ciclo completo (reproducir → timer → feedback → favorito)
 
 ## Pendientes P1
 
@@ -27,8 +27,10 @@
 - [ ] M5-P1-b — Hash de archivo en `documents` (campo `hash` existe en el schema, no se calcula todavía)
 - [ ] M6-P1-a — Proveedor Gemini real sin verificar contra la API viva — la plumbing completa (schema JSON, Route Handler, fallback) está lista y compila, pero nunca se ha ejecutado con una `GEMINI_API_KEY` real (bloqueo externo, ver abajo)
 - [ ] M7-P1-a — Push remoto real (VAPID keys + servidor) — hoy M7 solo notifica localmente con la app abierta reciente (ADR-011); no despierta la app completamente cerrada
-- [ ] M7-P1-b — `userPinnedWeight` en `priority-engine.ts` sigue en 0 (fijar manualmente un recordatorio) — depende de UI que tiene más sentido junto a M8 (permisos: ¿quién puede fijar?)
-- [ ] M9 completo — ver desglose abajo
+- [ ] M7-P1-b — `userPinnedWeight` en `priority-engine.ts` sigue en 0 (fijar manualmente un recordatorio) — ahora que M8 define quién puede hacerlo (Owner), falta la UI
+- [ ] M8-P1-a — `hasPermission()` (`src/domain/permissions/permission-model.ts`) solo se aplica hoy en `/family` (invitar/revocar es Owner-only) — los formularios de registro/salud (M3/M5/M6) todavía no consultan permisos por área; un `viewer`/`caregiver` sin acceso a una sección puede navegar y editarla igual. Enforcement completo por pantalla queda pendiente, documentado explícitamente para no fingir un modelo de permisos más estricto del que existe hoy
+- [ ] M8-P1-b — Invitación multi-dispositivo real (Firestore) — hoy M8 solo soporta "dispositivo compartido" (ADR-012); bloqueado por Firebase, ver "Bloqueos externos"
+- [ ] M10 completo — ver desglose abajo
 
 ## Pendientes P2
 
@@ -134,6 +136,16 @@
 - [x] `medical-instruction-repository.ts` ya cubierto en M6; sin pendientes nuevos de repositorios en M7
 - [x] Tests: 4 casos nuevos de fatigue penalty en `priority-engine.test.ts`, `notification-preference-repository.test.ts` (5 casos de integración), `tests/e2e/reminders.spec.ts` (4 E2E reales: lista agrupada, completar, silenciar por tipo, defaults) en chromium + mobile-safari
 - [x] `npm run quality -- --e2e` PASS completo tras M7 (111 unit+integration, 40 E2E) — 2026-08-10
+- [x] M8-01 — `src/db/schema.ts` v6: `CaregiverRecord`/`InvitationRecord` (roles owner/caregiver/viewer, `PermissionMap` de 6 áreas — sección 40 del master doc) + `caregiver-repository.ts`/`invitation-repository.ts`
+- [x] `src/domain/permissions/permission-model.ts`: `defaultPermissionsForRole`/`hasPermission` puro y testeado — owner siempre todo, caregiver ve+edita lo concedido, viewer solo ve lo concedido, nunca edita
+- [x] M8-02 — Invitaciones reales por enlace de un solo uso (`/family/invite` → `/join/[id]`) — ADR-012: modelo "dispositivo compartido" (varias sesiones locales, misma base Dexie), documentado explícitamente como no-multi-dispositivo hasta que exista Firestore
+- [x] Onboarding crea automáticamente el `CaregiverRecord` Owner de quien crea la familia; `useCurrentCaregiver()` trata como Owner implícito a familias sin ningún `CaregiverRecord` todavía (datos demo, familias pre-M8)
+- [x] M8-03 (parcial) — Roles y permisos granulares definidos y aplicados en `/family` (invitar/revocar es Owner-only); el modelo de datos soporta las 6 áreas de la sección 40 pero el enforcement por pantalla en el resto de la app (M3/M5/M6) queda pendiente — ver M8-P1-a
+- [x] M8-04 — `audit-repository.ts`: primer productor real de `auditEvents` (tabla existía desde M2 sin uso) — registra creación de familia/cuidador, invitaciones creadas, cuidadores agregados/eliminados; nunca guarda el contenido completo, solo la referencia
+- [x] `/family`: lista de cuidadores + invitaciones pendientes + revocar acceso (Owner-only); `/profile` enlaza con conteo real en vez del placeholder "llega en M8"
+- [x] M8-05 — Tests: 11 casos unitarios/integración (`permission-model.test.ts`, `family-repositories.test.ts`) + 4 E2E reales (`tests/e2e/family.spec.ts`, chromium + mobile-safari): el creador es Owner, invitar→unirse concede acceso, una invitación no se puede reusar, el Owner puede revocar acceso
+- [x] **Bug real encontrado y corregido durante los E2E**: el mensaje tras unirse exitosamente reutilizaba el mismo título ("Invitación usada") que el caso de reintento de una invitación ya usada — confuso para quien se acaba de unir por primera vez. Separado en dos estados distintos (`joined` → "¡Listo!" / `invitation.usedAt` → "Invitación usada")
+- [x] `npm run quality -- --e2e` PASS completo tras M8 (128 unit+integration, 48 E2E) — 2026-08-10
 
 ## Bloqueos externos
 
@@ -151,9 +163,13 @@
   activarse sin cambiar código.
 - **Push remoto real (VAPID / Firebase Cloud Messaging)**: no hay
   servidor que envíe notificaciones con la app cerrada. M7 implementa
-  notificaciones *locales* completas (ADR-011) mientras tanto — no
+  notificaciones _locales_ completas (ADR-011) mientras tanto — no
   bloquea M7 ni milestones posteriores. Migrar a push remoto real no
   rompe `showReminderNotification()`, solo cambia quién lo dispara.
+- **Invitaciones multi-dispositivo real (Firestore)**: sin backend, una
+  invitación solo es visible en el mismo dispositivo/navegador que la
+  generó (ADR-012). El modelo de datos ya está listo para sincronizar
+  cuando exista Firestore — no bloquea M8 ni milestones posteriores.
 - **Cloud Storage / Vercel / dominio**: decisiones de costo/despliegue
   real quedan para M12 (Release), requieren decisión del usuario.
 
@@ -265,9 +281,18 @@ M0-13). Verificaciones manuales registradas arriba en "Terminadas"._
 > M4) ya está implementado: penaliza repetir el mismo tipo dentro de un
 > mismo lote. `userPinnedWeight` sigue en 0 — depende de permisos de M8.
 
-### M8 — Familia
+### M8 — Familia ✅ (cerrado 2026-08-10)
 
-- [ ] Cuidadores, invitaciones, roles, permisos granulares, auditoría
+- [x] Cuidadores, invitaciones, roles, permisos granulares (modelo de datos), auditoría
+
+> Nota de alcance M8: las invitaciones funcionan de verdad para
+> "dispositivo compartido" (varias sesiones locales en el mismo
+> navegador) — ver ADR-012. Sincronizar una invitación a un segundo
+> dispositivo físico requiere Firestore (bloqueo externo). El
+> enforcement de permisos granulares por área solo está aplicado en
+> `/family` (Owner-only para invitar/revocar); el resto de la app
+> (formularios de M3/M5/M6) todavía no consulta `hasPermission()` —
+> documentado explícitamente como P1 (M8-P1-a) en vez de fingido.
 
 ### M9 — Calma
 

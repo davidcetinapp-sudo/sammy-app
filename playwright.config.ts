@@ -7,8 +7,15 @@ export default defineConfig({
   testDir: "./tests/e2e",
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
-  retries: process.env.CI ? 2 : 0,
-  workers: process.env.CI ? 1 : undefined,
+  // Un reintento local absorbe timing transitorio (hidratación bajo
+  // carga con muchos workers en paralelo) sin ocultar fallos reales:
+  // un fallo consistente sigue rompiendo el gate tras el reintento.
+  retries: process.env.CI ? 2 : 1,
+  // Limitar workers evita contención de recursos en máquinas de
+  // desarrollo (2 navegadores × N tests en paralelo compitiendo por
+  // CPU ralentiza la hidratación de React lo suficiente para causar
+  // falsos negativos de timing).
+  workers: process.env.CI ? 1 : 4,
   reporter: [["html", { open: "never" }]],
   use: {
     baseURL,

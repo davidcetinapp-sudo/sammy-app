@@ -1,5 +1,5 @@
 import Dexie, { type EntityTable } from "dexie";
-import { SCHEMA_V1, SCHEMA_V2 } from "./schema";
+import { SCHEMA_V1, SCHEMA_V2, SCHEMA_V3 } from "./schema";
 import type {
   BabyRecord,
   FamilyRecord,
@@ -23,6 +23,7 @@ import type {
   AchievementRecord,
   AuditEventRecord,
   SyncQueueEntry,
+  NoteEventRecord,
 } from "./schema";
 
 /**
@@ -54,11 +55,13 @@ export class SammyDatabase extends Dexie {
   achievements!: EntityTable<AchievementRecord, "id">;
   auditEvents!: EntityTable<AuditEventRecord, "id">;
   syncQueue!: EntityTable<SyncQueueEntry, "id">;
+  events!: EntityTable<NoteEventRecord, "id">;
 
   constructor(name = "sammy-db") {
     super(name);
     this.version(1).stores(SCHEMA_V1);
     this.version(2).stores(SCHEMA_V2);
+    this.version(3).stores(SCHEMA_V3);
   }
 }
 

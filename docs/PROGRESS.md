@@ -5,23 +5,24 @@
 
 ## Milestone actual
 
-**M3 — Rutina** (M2 cerrado; ver "Terminadas")
+**M4 — Inteligencia local** (M3 cerrado; ver "Terminadas")
 
 ## En curso
 
-- [ ] M3-01 — Today real: reemplazar los 3 `EmptySection` estáticos por datos de `sleepSessions`/`feedingSessions`/`reminders` del bebé activo
+- [ ] M4-01 — Motor de predicción de sueño (`src/domain/prediction/sleep.ts`): próxima ventana probable + intervalo + confidence, determinístico
 
-## Pendientes P0 (bloquean cierre de M3)
+## Pendientes P0 (bloquean cierre de M4)
 
-- [ ] M3-02 — Formularios de registro rápido reales para sueño, alimentación, pañal, extracción, síntoma, nota (hoy `/register/[category]` es un placeholder honesto — sección 11)
-- [ ] M3-03 — Iniciar/detener sueño con sesión activa visible (`getActiveSleepSession` ya existe en el repositorio)
-- [ ] M3-04 — Historia/timeline real agrupada por día con filtros, reemplazando el empty state de `/history`
-- [ ] M3-05 — Timestamps editables + undo en registros recientes (sección 11)
+- [ ] M4-02 — Patrones de alimentación (intervalos promedio, próxima alimentación probable)
+- [ ] M4-03 — Motor de prioridades (Centro de Prioridades — sección 55 del master doc)
+- [ ] M4-04 — Resumen diario basado en reglas determinísticas (sección 34)
+- [ ] M4-05 — Conectar predicciones reales a la tarjeta "Próximo" de `/today` (hoy usa el empty state de M3)
 
 ## Pendientes P1
 
-- [ ] M3-06 — Favoritos/uso frecuente en el registro rápido
-- [ ] M4 completo — ver desglose abajo
+- [ ] M3-P1-a — Timestamps editables / registro retroactivo (backfill) en sueño y alimentación — hoy los formularios solo registran "ahora mismo"
+- [ ] M3-P1-b — Favoritos/uso frecuente en el registro rápido
+- [ ] M5 completo — ver desglose abajo
 
 ## Pendientes P2
 
@@ -67,6 +68,17 @@
 - [x] `predev`/`prebuild`/`postinstall` regeneran el fixture demo automáticamente (el JSON generado no se versiona)
 - [x] Verificación manual en navegador real: "Usar datos demo" desde onboarding → `/today` muestra "Samuel · 4 meses · Día 122" calculado correctamente desde el fixture
 - [x] `npm run quality -- --e2e` PASS completo tras M2 — 2026-08-10
+- [x] M3-01 — Today real: banner de sesión de sueño activa + "Última alimentación" + estadísticas reales "Hoy hasta ahora" (sueño/alimentaciones/pañales/extracción), calculadas por `src/domain/timeline/today-stats.ts` (puro, testeado)
+- [x] M3-02 — Formularios de registro rápido reales: `/register/{sleep,feeding,diaper,pumping,symptom,note}` (rutas estáticas que ganan sobre el fallback `[category]` — `medication/growth/consultation/exam/vaccine/document` siguen en el placeholder hasta M5/M6)
+- [x] M3-03 — Sesión de sueño activa: iniciar siesta/nocturno, tarjeta "Durmiendo — toca para finalizar" en `/today` y `/register/sleep`, timer que se actualiza cada 30s
+- [x] M3-04 — Historia/timeline real (`src/domain/timeline/`, puro y testeado): merge de 6 fuentes, agrupado por día local, 7 chips de filtro
+- [x] M3-05 — Undo real (no solo prometido): cada formulario muestra confirmación con "Deshacer" que borra el registro recién creado antes de salir. Timestamps editables/backfill quedan pendientes (P1) — hoy los formularios registran "ahora mismo"
+- [x] `src/db/schema.ts` v3: tabla `events` (nota/evento genérico) + `note-repository.ts`
+- [x] **Bug real encontrado y corregido**: `useLiveQuery` no distingue "cargando" de "resuelto a `undefined`" — cuando el querier podía devolver `undefined` como resultado válido ("sin sesión activa"), la UI se quedaba en el skeleton de carga para siempre. Corregido centralizando la consulta en `src/features/sleep/use-active-sleep-session.ts`, que resuelve a `null` (no `undefined`) cuando no hay sesión. Encontrado navegando la app real en Chrome, no solo por los tests.
+- [x] E2E nuevo (`tests/e2e/quick-register.spec.ts`): registrar pañal → aparece en Historia; iniciar/finalizar sueño reflejado en Today e Historia; deshacer elimina el registro
+- [x] `playwright.config.ts`: workers limitados a 4 + 1 reintento local (mitiga flakiness de webkit bajo contención de recursos, ver `docs/RISKS.md`)
+- [x] Verificación manual en navegador real: registrar sueño (con undo), ver banner activo en Today, finalizar sueño, ver todo reflejado en Historia con filtros funcionando
+- [x] `npm run quality -- --e2e` PASS completo tras M3 (12/12 E2E en chromium + mobile-safari) — 2026-08-10
 
 ## Bloqueos externos
 
@@ -122,12 +134,18 @@ M0-13). Verificaciones manuales registradas arriba en "Terminadas"._
 > transport simulado; conectar `firestoreTransport` de verdad es
 > trabajo de M5+ cuando el usuario provea credenciales.
 
-### M3 — Rutina
+### M3 — Rutina ✅ (cerrado 2026-08-10)
 
-- [ ] Today (saludo, próximo evento, pendientes importantes, resumen del día)
-- [ ] Registro rápido (`+`) con las 12 categorías de la sección 11
-- [ ] Sueño, Alimentación (lactancia/biberón/complementaria), Pañales, Extracción, Síntomas, Notas/eventos
-- [ ] Historia/timeline agrupada por día con filtros
+- [x] Today (saludo, próximo evento, pendientes importantes, resumen del día)
+- [x] Registro rápido (`+`) con las 12 categorías de la sección 11 (6 implementadas con formulario real: sueño, alimentación, pañal, extracción, síntoma, nota; 6 en placeholder honesto hasta M5/M6: medicamento, crecimiento, consulta, examen, vacuna, documento)
+- [x] Sueño, Alimentación (lactancia/biberón/complementaria), Pañales, Extracción, Síntomas, Notas/eventos
+- [x] Historia/timeline agrupada por día con filtros
+
+> Nota de alcance M3: "próximo evento" en Today es honesto sobre lo que
+> es (última alimentación real, no una predicción) — el motor
+> predictivo real es M4. Los formularios registran "ahora mismo"; el
+> backfill con fecha/hora editable queda como P1 explícito, no
+> silencioso.
 
 ### M4 — Inteligencia local
 

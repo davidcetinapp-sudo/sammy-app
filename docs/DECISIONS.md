@@ -111,6 +111,7 @@ futuro, reemplazar `src/components/nav/bottom-nav.tsx` sin cambiar su
 API pública.
 
 ## ADR-007 — Fábrica genérica de repositorios en vez de 20 módulos duplicados
+
 Fecha: 2026-08-10
 Estado: Aceptada
 Contexto: `docs/DATA_MODEL.md` define ~20 entidades que comparten el
@@ -132,6 +133,7 @@ importar Dexie directamente — solo los módulos de `src/db/repositories/`
 y `src/db/seed/` (ver ADR-008) tienen ese permiso.
 
 ## ADR-008 — Seed demo carga vía Dexie directo, no vía repositorios
+
 Fecha: 2026-08-10
 Estado: Aceptada
 Contexto: `scripts/seed-demo.mjs` genera un fixture JSON con

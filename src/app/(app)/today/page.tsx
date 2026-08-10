@@ -2,27 +2,32 @@
 
 import Link from "next/link";
 import Image from "next/image";
-import { Bell, Menu } from "lucide-react";
+import { Bell, Menu, Moon } from "lucide-react";
 import { usePrimaryBaby } from "@/features/baby/use-primary-baby";
+import { useTimeline } from "@/features/history/use-timeline";
+import { useActiveSleepSession } from "@/features/sleep/use-active-sleep-session";
 import { formatAge, greetingForNow } from "@/lib/age";
+import { computeTodayStats } from "@/domain/timeline/today-stats";
+import type { TimelineItem } from "@/domain/timeline/types";
 
 /**
  * Home / Hoy (sección 10 del master doc). Responde: ¿cómo está el
- * bebé?, ¿qué necesita después?, ¿qué debo recordar? M3 llena
- * "Próximo" y "Importante hoy" con datos reales de rutina/salud; por
- * ahora esta pantalla ya es funcional end-to-end con el perfil real
- * del dispositivo y estados vacíos honestos (sección 56).
+ * bebé?, ¿qué necesita después?, ¿qué debo recordar? "Próximo"
+ * (predicción real de sueño/alimentación) llega en M4 — hoy muestra la
+ * última alimentación registrada y la sesión de sueño activa, que ya
+ * son datos reales, no estimaciones. "Importante hoy" sigue vacío
+ * hasta M5 (Salud).
  */
 export default function TodayPage() {
   const baby = usePrimaryBaby();
+  const items = useTimeline(baby?.id);
+  const activeSleep = useActiveSleepSession(baby?.id);
 
   if (baby === undefined) {
     return <TodaySkeleton />;
   }
 
   if (baby === null) {
-    // No debería ocurrir en navegación normal (la raíz redirige a
-    // /onboarding), pero cubre navegación directa por URL/back-forward.
     return (
       <div className="flex flex-1 flex-col items-center justify-center gap-3 py-16 text-center">
         <p className="text-text-secondary">
@@ -34,6 +39,9 @@ export default function TodayPage() {
       </div>
     );
   }
+
+  const lastFeeding = latestOfKind(items, "feeding");
+  const stats = items ? computeTodayStats(items) : undefined;
 
   return (
     <div className="flex flex-col gap-5 pb-6">
@@ -75,12 +83,55 @@ export default function TodayPage() {
         />
       </section>
 
-      <EmptySection
-        title="Próximo"
-        description="Cuando registres sueño y alimentación, SAMMY estimará el próximo evento probable."
-        href="/register"
-        cta="Registrar el primero"
-      />
+      {activeSleep ? (
+        <Link
+          href="/register/sleep"
+          className="bg-surface-muted shadow-sammy flex items-center gap-3 rounded-lg p-4"
+        >
+          <Moon className="text-purple h-6 w-6 shrink-0" />
+          <div className="flex-1">
+            <p className="text-text-primary font-semibold">
+              {activeSleep.kind === "night"
+                ? "Durmiendo (nocturno)"
+                : "Durmiendo (siesta)"}
+            </p>
+            <p className="text-text-secondary text-sm">
+              Desde las{" "}
+              {new Date(activeSleep.startedAt).toLocaleTimeString("es-CO", {
+                hour: "2-digit",
+                minute: "2-digit",
+              })}{" "}
+              · toca para finalizar
+            </p>
+          </div>
+        </Link>
+      ) : (
+        <EmptySection
+          title="Próximo"
+          description="Cuando registres varios sueños, SAMMY estimará el próximo evento probable (M4)."
+          href="/register/sleep"
+          cta="Registrar sueño"
+        />
+      )}
+
+      {lastFeeding ? (
+        <section className="bg-surface shadow-sammy rounded-lg p-4">
+          <p className="text-text-secondary text-sm font-semibold">Última alimentación</p>
+          <p className="text-text-primary text-lg font-bold">
+            {relativeTime(lastFeeding.at)}
+          </p>
+          <Link href="/register/feeding" className="text-teal text-sm font-semibold">
+            Registrar otra →
+          </Link>
+        </section>
+      ) : (
+        <EmptySection
+          title="Alimentación"
+          description="Todavía no hay registros de alimentación hoy."
+          href="/register/feeding"
+          cta="Registrar la primera"
+        />
+      )}
 
       <EmptySection
         title="Importante hoy"
@@ -89,12 +140,67 @@ export default function TodayPage() {
         cta="Ir a Salud"
       />
 
-      <EmptySection
-        title="Hoy hasta ahora"
-        description="Un resumen del día se arma automáticamente con tus registros."
-        href="/history"
-        cta="Ver historia"
-      />
+      <section className="bg-surface shadow-sammy rounded-lg p-4">
+        <div className="mb-3 flex items-center justify-between">
+          <h2 className="text-text-primary text-base font-bold">Hoy hasta ahora</h2>
+          <Link href="/history" className="text-teal text-sm font-semibold">
+            Ver historia →
+          </Link>
+        </div>
+        {stats === undefined ? (
+          <div
+            className="bg-surface-muted h-14 animate-pulse rounded-lg motion-reduce:animate-none"
+            aria-busy="true"
+          />
+        ) : stats.sleepMinutes === 0 &&
+          stats.feedingCount === 0 &&
+          stats.diaperCount === 0 &&
+          stats.pumpingCount === 0 ? (
+          <p className="text-text-secondary text-sm">Todavía no hay registros hoy.</p>
+        ) : (
+          <div className="grid grid-cols-4 gap-2 text-center">
+            <StatTile label="Sueño" value={formatHoursMinutes(stats.sleepMinutes)} />
+            <StatTile label="Alimentaciones" value={String(stats.feedingCount)} />
+            <StatTile label="Pañales" value={String(stats.diaperCount)} />
+            <StatTile label="Extracción" value={String(stats.pumpingCount)} />
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}
+
+function latestOfKind(
+  items: TimelineItem[] | undefined,
+  kind: TimelineItem["kind"],
+): TimelineItem | undefined {
+  return items?.find((item) => item.kind === kind);
+}
+
+function relativeTime(iso: string, now: Date = new Date()): string {
+  const minutes = Math.max(
+    0,
+    Math.round((now.getTime() - new Date(iso).getTime()) / 60_000),
+  );
+  if (minutes < 1) return "Ahora mismo";
+  if (minutes < 60) return `Hace ${minutes} min`;
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  return rest === 0 ? `Hace ${hours} h` : `Hace ${hours} h ${rest} min`;
+}
+
+function formatHoursMinutes(minutes: number): string {
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  if (hours === 0) return `${rest}m`;
+  return `${hours}h ${rest}m`;
+}
+
+function StatTile({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="bg-surface-muted rounded-md px-2 py-3">
+      <p className="text-text-primary text-sm font-extrabold">{value}</p>
+      <p className="text-text-secondary text-[11px]">{label}</p>
     </div>
   );
 }

@@ -271,6 +271,15 @@ export interface SyncQueueEntry {
   status: "pending" | "in_flight" | "failed";
 }
 
+/**
+ * Evento genérico de timeline (sección 33 del master doc: "nota").
+ * Fallback para lo que no tiene tabla propia — hoy solo "nota libre".
+ */
+export interface NoteEventRecord extends BabyScoped {
+  occurredAt: string;
+  text: string;
+}
+
 export const SCHEMA_V2 = {
   sleepSessions: "id, babyId, startedAt, updatedAt, syncStatus",
   feedingSessions: "id, babyId, startedAt, updatedAt, syncStatus",
@@ -293,4 +302,9 @@ export const SCHEMA_V2 = {
   achievements: "id, babyId, key, updatedAt, syncStatus",
   auditEvents: "id, familyId, entityType, entityId, createdAt",
   syncQueue: "id, entityTable, status, enqueuedAt",
+} as const;
+
+/** v3 (M3) — se añade después de publicar v2; nunca editar SCHEMA_V2. */
+export const SCHEMA_V3 = {
+  events: "id, babyId, occurredAt, updatedAt, syncStatus",
 } as const;

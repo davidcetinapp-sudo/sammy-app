@@ -176,7 +176,11 @@ export async function POST(request: Request) {
 
   try {
     const ai = new GoogleGenAI({ apiKey });
-    const model = process.env.GEMINI_MODEL || "gemini-2.5-flash";
+    // "gemini-2.5-flash" quedó fuera de alcance para cuentas nuevas
+    // (confirmado en vivo, ver docs/PROGRESS.md M6-P1-a) — el alias
+    // "-latest" evita tener que actualizar esto cada vez que Google
+    // retira un modelo específico.
+    const model = process.env.GEMINI_MODEL || "gemini-flash-latest";
 
     const parts: Array<
       { text: string } | { inlineData: { mimeType: string; data: string } }

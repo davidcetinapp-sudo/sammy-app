@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Image from "next/image";
 import { useLiveQuery } from "dexie-react-hooks";
 import { usePrimaryBaby } from "@/features/baby/use-primary-baby";
 import { listGrowthMeasurementsForBaby } from "@/db/repositories/growth-repository";
@@ -78,9 +79,18 @@ function GrowthPageContent() {
             aria-busy="true"
           />
         ) : points.length === 0 ? (
-          <p className="text-text-secondary py-8 text-center text-sm">
-            Todavía no hay mediciones de {activeMeta.label.toLowerCase()} registradas.
-          </p>
+          <div className="flex flex-col items-center gap-3 py-8 text-center">
+            <Image
+              src="/mascots/sammy-growth.png"
+              alt=""
+              width={80}
+              height={80}
+              className="rounded-2xl"
+            />
+            <p className="text-text-secondary max-w-xs text-sm">
+              Todavía no hay mediciones de {activeMeta.label.toLowerCase()} registradas.
+            </p>
+          </div>
         ) : (
           <>
             <GrowthChart

@@ -34,6 +34,34 @@ export interface ExtractionFailure {
   message: string;
 }
 
+/**
+ * Confirmado en vivo contra Gemini real (M6-P1-a): en vez de omitir un
+ * campo opcional sin dato, el modelo a veces escribe un string basura
+ * como `":null"` o `"N/A"` en lugar de un `null`/ausencia real de
+ * JSON. Un `z.string().optional()` lo aceptaría tal cual y la UI de
+ * revisión mostraría ese texto como si fuera un dato real. Se
+ * normaliza ANTES de validar contra el schema — nunca se inventa un
+ * valor, solo se trata "basura que significa nada" como "nada".
+ */
+const NULL_LIKE_STRING = /^:?\s*(null|none|n\/a|undefined)\s*$/i;
+
+export function stripNullLikeStrings(value: unknown): unknown {
+  if (typeof value === "string") {
+    return NULL_LIKE_STRING.test(value.trim()) ? undefined : value;
+  }
+  if (Array.isArray(value)) {
+    return value.map(stripNullLikeStrings);
+  }
+  if (value && typeof value === "object") {
+    const result: Record<string, unknown> = {};
+    for (const [key, entry] of Object.entries(value)) {
+      result[key] = stripNullLikeStrings(entry);
+    }
+    return result;
+  }
+  return value;
+}
+
 export async function runDocumentExtraction(
   document: DocumentRecord,
 ): Promise<ExtractionDraft | ExtractionFailure> {
@@ -52,7 +80,9 @@ export async function runDocumentExtraction(
       };
     }
 
-    const validation = medicalDocumentExtractionSchema.safeParse(attempt.parsed);
+    const validation = medicalDocumentExtractionSchema.safeParse(
+      stripNullLikeStrings(attempt.parsed),
+    );
     if (!validation.success) {
       await updateDocumentRecord(document.id, { aiStatus: "failed" });
       return {

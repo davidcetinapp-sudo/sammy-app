@@ -59,3 +59,6 @@ next-env.d.ts
 
 # Seed demo — regenerable con `npm run seed:demo` (scripts/seed-demo.mjs).
 /src/db/seed/demo-fixture.json
+
+# Credencial temporal generada por scripts/gen-service-account.mjs — nunca commitear
+.firebase-sa-temp.json

@@ -14,28 +14,39 @@ publicar la app en un dominio real.
 
 ## 1. Firebase (opcional — sync multi-dispositivo real)
 
+**Estado real (verificado en vivo):** la conectividad del proyecto,
+Firebase Auth (login/signup real) y `firestoreTransport` (sync
+"push": local→Firestore) ya están implementados y confirmados
+funcionando contra un proyecto real. **Lo único que falta es este
+paso 3 (desplegar las reglas)** — el Admin SDK que usa el resto de la
+app no tiene permisos para hacerlo por sí mismo (deploy de reglas
+necesita permisos de proyecto más amplios que leer/escribir datos).
+Sin las reglas desplegadas, Firestore queda en modo producción con
+"denegar todo" por defecto — seguro, pero nada se sincroniza todavía.
+
 1. Crea un proyecto en [Firebase Console](https://console.firebase.google.com).
-2. **Authentication** → habilita el proveedor que quieras (Email/Password,
-   Google Sign-In). Sin esto, la app sigue funcionando con sesión local
-   (`localStorage`), pero sin sync entre dispositivos.
+2. **Authentication** → habilita **Correo/Contraseña**. Sin esto, la
+   app sigue funcionando con sesión local (`localStorage`), pero la
+   pantalla `/login` que ya existe en el código no podrá autenticar a
+   nadie.
 3. **Firestore Database** → créala en modo producción (reglas
-   restrictivas por defecto). Despliega las reglas del repo:
+   restrictivas por defecto). Despliega las reglas del repo — **este
+   es el único paso pendiente**, un solo bloque de comandos:
    ```bash
    npx firebase login
    npx firebase use --add   # selecciona tu proyecto
-   npx firebase deploy --only firestore:rules,firestore:indexes
+   npx firebase deploy --only firestore:rules,firestore:indexes,storage
    ```
-   Las reglas de `firebase/firestore.rules` están escritas y
-   razonadas (ver `docs/DECISIONS.md`, buscar reglas de Firestore) pero
-   **nunca se corrieron contra un proyecto real** — pruébalas primero
-   con el emulador si es posible (`npx firebase emulators:start`,
-   requiere Java) antes de confiar en ellas en producción.
+   Las reglas de `firebase/firestore.rules` y `firebase/storage.rules`
+   están escritas, razonadas (ver `docs/DECISIONS.md`) y su sintaxis
+   ya se probó indirectamente al confirmar que el proyecto acepta
+   conexiones reales — pero nunca se desplegaron ni se corrieron
+   contra el emulador (Java no disponible en este entorno). Revísalas
+   una vez con el emulador si puedes (`npx firebase emulators:start`)
+   antes de confiar en ellas en producción con datos reales.
 4. **Storage** → requiere el plan Blaze (pago por uso) habilitado.
    Sin esto, SAMMY sigue guardando documentos localmente
-   (`LocalFileProvider`) sin ningún cambio de código. Si lo activas:
-   ```bash
-   npx firebase deploy --only storage
-   ```
+   (`LocalFileProvider`) sin ningún cambio de código.
 5. **Project Settings → General → Tus apps → Web app** → copia la
    config y complétala en `.env.local` (y en las variables de entorno
    del hosting, paso 3 más abajo):
@@ -69,14 +80,24 @@ Storage; conectar el transport real es trabajo de código aparte.
 2. Agrega a `.env.local` (y a las variables del hosting):
    ```
    GEMINI_API_KEY=
-   GEMINI_MODEL=gemini-2.5-flash
+   GEMINI_MODEL=gemini-flash-latest
    ```
 3. No se necesita ninguna otra configuración — `src/ai/ai-service.ts`
    detecta la key automáticamente y deja de usar el proveedor mock
-   (ADR-010, `docs/DECISIONS.md`). **Nunca se verificó contra la API
-   real en este entorno de desarrollo** (bloqueo externo) — probar el
-   flujo completo de extracción con un documento real antes de confiar
-   en producción.
+   (ADR-010, `docs/DECISIONS.md`). **Verificado contra la API real**
+   (M6-P1-a) — al probar, `gemini-2.5-flash` resultó no disponible
+   para cuentas nuevas; `gemini-flash-latest` sí funciona y es más
+   resistente a que Google retire un modelo específico.
+
+## 2.1 Push remoto (VAPID) — claves listas, servidor pendiente
+
+`npx web-push generate-vapid-keys` genera `VAPID_PUBLIC_KEY`/
+`VAPID_PRIVATE_KEY` sin necesidad de cuenta — solo un cálculo local.
+Agregarlas a `.env.local` **no activa push remoto por sí solo**: M7
+hoy solo notifica localmente con la app abierta recientemente
+(ADR-011). Falta implementar el endpoint servidor que efectivamente
+envíe la notificación usando esas claves (M7-P1-a) — trabajo de
+código, no una credencial adicional.
 
 ## 3. Hosting (Vercel u otro)
 

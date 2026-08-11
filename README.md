@@ -86,7 +86,7 @@ nada para desarrollar. `src/ai/ai-service.ts` intenta Gemini primero y
 cae al mock automáticamente si el servidor responde "no configurado"
 (ADR-010, `docs/DECISIONS.md`); no existe una variable para "elegir"
 proveedor a mano. Para usar Gemini real, define `GEMINI_API_KEY` (y
-opcionalmente `GEMINI_MODEL`, por defecto `gemini-2.5-flash`) en
+opcionalmente `GEMINI_MODEL`, por defecto `gemini-flash-latest`) en
 `.env.local` — server-side únicamente, nunca en cliente. Reglas de
 seguridad de IA médica en [`docs/AI_SAFETY.md`](docs/AI_SAFETY.md):
 SAMMY nunca diagnostica, prescribe ni calcula dosis, y ningún dato

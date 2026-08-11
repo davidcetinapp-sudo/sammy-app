@@ -5,7 +5,9 @@ import { ReminderPushWatcher } from "@/features/notifications/reminder-push-watc
 /**
  * Shell de la app principal (rutas con navegación inferior). El
  * onboarding vive fuera de este grupo de rutas — no debe mostrar la
- * bottom nav todavía (perfil/familia no existen).
+ * bottom nav todavía (perfil/familia no existen). El guard de sesión
+ * real (`AuthGate`, M8-P1-b) vive en el layout raíz — cubre también
+ * onboarding, no solo estas rutas.
  */
 export default function AppShellLayout({ children }: { children: React.ReactNode }) {
   return (

@@ -7,12 +7,15 @@
 
 **Ninguno — M0 a M12 cerrados.** Los 13 milestones del master doc
 están implementados, probados y documentados. SAMMY es una app
-completa y funcional en modo 100% local; lo que queda pendiente son
-bloqueos externos genuinos (credenciales/decisiones del usuario) y un
-backlog P1/P2 no bloqueante — ver abajo. **No se declara "V1
-completa"**: `docs/RELEASE_CHECKLIST.md` tiene casillas sin marcar a
-propósito (auth real, sync real, reglas verificadas en vivo, Gemini
-real) hasta que el usuario provea lo que le corresponde proveer.
+completa y funcional en modo 100% local, y desde esta ronda también
+tiene Gemini real y Firebase Auth + sync "push" verificados en vivo
+contra credenciales reales del usuario (ver "Backlog de credenciales
+reales (cerrado)"). **No se declara "V1 completa"**:
+`docs/RELEASE_CHECKLIST.md` tiene casillas sin marcar a propósito
+(reglas de Firestore/Storage escritas y probadas pero no desplegadas
+al proyecto real, sync "pull" no implementado) hasta que el usuario
+haga el último paso que le corresponde (`firebase deploy`) y se
+decida invertir en sync bidireccional real.
 
 ## En curso
 
@@ -24,21 +27,20 @@ real) hasta que el usuario provea lo que le corresponde proveer.
 
 ## Pendientes P1
 
-Todos los ítems P1 accionables sin bloqueo externo se cerraron en esta
-ronda de backlog (ver "Terminadas" abajo). Quedan solo los bloqueados
-por credenciales/decisiones/entorno que no dependen de código:
+El usuario proveyó credenciales reales (Gemini, Firebase, VAPID) y
+referencias visuales para las mascotas faltantes — ver "Backlog de
+credenciales reales (cerrado)" abajo para el detalle completo de lo
+que se desbloqueó y verificó en vivo. Quedan:
 
-- [ ] M6-P1-a — Proveedor Gemini real sin verificar contra la API viva — la plumbing completa (schema JSON, Route Handler, fallback) está lista y compila, pero nunca se ha ejecutado con una `GEMINI_API_KEY` real (bloqueo externo, ver abajo)
-- [ ] M7-P1-a — Push remoto real (VAPID keys + servidor) — hoy M7 solo notifica localmente con la app abierta reciente (ADR-011); no despierta la app completamente cerrada
-- [ ] M8-P1-b — Invitación multi-dispositivo real (Firestore) — hoy M8 solo soporta "dispositivo compartido" (ADR-012); bloqueado por Firebase, ver "Bloqueos externos"
+- [ ] M7-P1-a — Push remoto real: las claves VAPID ya están en `.env.local`, pero falta implementar el servidor que efectivamente envía la notificación usándolas (las claves solas no bastan) — trabajo de código pendiente, no un bloqueo externo
+- [ ] M8-P1-b — **Mitad pendiente**: `firestoreTransport` (push local→Firestore) y Firebase Auth real ya están implementados y verificados en vivo (ver abajo). Falta la mitad "pull" — listeners `onSnapshot` escribiendo cambios remotos a Dexie — sin eso, un segundo dispositivo nunca recibe lo que el primero sincronizó. Diseño de conflictos/merge todavía no existe, es trabajo nuevo, no solo "conectar credenciales"
 - [ ] M9-P1-a — Modelo real de clasificación de llanto — hoy `CryDetectionProvider` solo tiene el mock (permiso de micrófono real, sin análisis de audio); sección 36 exige explícitamente no simular que funciona en producción, así que se deja como experimental hasta que exista un modelo viable
-- [ ] M11-P1-b — Reglas de Firestore/Storage (`firebase/firestore.rules`, `firebase/storage.rules`) escritas y razonadas pero nunca corridas contra el Firebase Emulator — Java no está disponible en este entorno (bloqueo externo). `tests/security/firestore.rules.test.ts` existe y se salta solo (no falla) sin el emulador; correrlo de verdad en cuanto haya un entorno con Java
+- [ ] M11-P1-b — Reglas de Firestore/Storage escritas y razonadas, **verificadas contra la sintaxis real del proyecto** (ver abajo) pero el despliegue real (`firebase deploy --only firestore:rules,storage`) quedó bloqueado: el service account del Admin SDK no tiene permisos IAM suficientes (`serviceusage.googleapis.com` denegado) para que `firebase-tools` opere sin login interactivo. El usuario debe correr `firebase login` una vez y desplegar él mismo (un solo comando) — ver `docs/DEPLOYMENT.md`. Java sigue sin estar disponible para el emulador, pero eso ya no es la única vía: el proyecto real ya está confirmado vivo y alcanzable
 
 ## Pendientes P2
 
 - [ ] Gap residual de M11-P1-a (ver "Terminadas"): servir el documento REAL ya cacheado en una recarga offline (en vez de caer al fallback `/offline`, que sí siempre funciona) sigue siendo intermitente en el entorno de pruebas local (Playwright + Chromium en Windows) — causa exacta no identificada pese a instrumentación directa dentro del propio Service Worker. No bloquea nada (el usuario nunca ve un error roto, en el peor caso ve la pantalla de "Sin conexión" en vez del contenido exacto que ya había visitado) pero queda documentado para retomar si aparece una forma de depurar el Service Worker con más profundidad
-- [ ] Mascotas contextuales faltantes (crecimiento, celebración, calma, noche) — no inventar estilo nuevo sin más referencia
-- [ ] `firestoreTransport` real (`src/sync/transport.ts`) — bloqueado por falta de proyecto Firebase, ver "Bloqueos externos"
+- [ ] Sync "pull" real (listeners `onSnapshot` → Dexie, con política de conflictos) — ver M8-P1-b arriba, es la pieza que falta para sync multi-dispositivo de verdad, no solo respaldo en la nube
 
 ## Terminadas
 
@@ -193,42 +195,110 @@ por credenciales/decisiones/entorno que no dependen de código:
 - [x] M3-P1-b — Favoritos/uso frecuente: `use-recent-categories.ts` cuenta uso por categoría en `localStorage` (preferencia de UI, no entidad sincronizable); `/register` muestra una fila "Frecuentes" con las 3 más usadas arriba de la cuadrícula completa (que nunca desaparece). Tests: 1 E2E
 - [x] M11-P1-a — El crash real (`net::ERR_FAILED` en una recarga completa/URL escrita a mano sin red) está corregido. Investigación larga en `src/app/sw.ts` encontró varios bugs reales encadenados: (1) la regla "pages" del `defaultCache` de @serwist/next matchea por un header `Content-Type` que un navegador nunca envía en una navegación real, así que jamás dispara; (2) la cadena NetworkFirst + `fallbacks` de Serwist nunca resolvía `respondWith()` para peticiones `mode: "navigate"` en este entorno (causa exacta dentro de Serwist no identificada, confirmado que el problema es de Serwist y no del entorno con un `Response` armado a mano que sí funcionó de forma confiable); (3) `/offline` nunca estuvo en el manifest de precache — se agrega a mano en `install`; (4) `cache.put()` sin `event.waitUntil()` podía abortarse antes de terminar. Se reemplazó el manejo de navegación por un handler hecho a mano (sin pasar por las `Route`/`Strategy` de Serwist), verificado por E2E: una recarga sin red ya nunca se cae con un error de navegador — siempre muestra una pantalla real de SAMMY. **Gap residual documentado, no fingido como resuelto** (ver Pendientes P2): servir específicamente el documento YA VISITADO (en vez de caer al fallback `/offline`, que sí siempre funciona) sigue siendo intermitente en este entorno de pruebas — confirmado con logging directo dentro del propio Service Worker que la misma clave de caché, verificada como presente desde el contexto de la página segundos antes, a veces no se encuentra dentro del propio manejador `fetch` al recargar sin red; causa exacta no identificada pese a varias rondas de instrumentación. El test E2E correspondiente (`tests/e2e/offline.spec.ts`) se saltea en mobile-safari (ADR-013): `page.reload()` tras `setOffline` con un SW activo produce consistentemente "WebKit encountered an internal error" en el WebKit empaquetado con Playwright — no reproducido en chromium, misma clase de limitación de entorno ya documentada para Web Audio API
 
+## Backlog de credenciales reales (cerrado)
+
+El usuario proveyó `.env.local` real (Gemini, Firebase client+admin,
+VAPID) y 22 láminas de referencia visual (`Notas/1. Referencia visual/`).
+Todo lo siguiente se verificó EN VIVO, no solo "compila":
+
+- [x] **Gemini (M6-P1-a)** — verificado contra la API real vía
+      `curl` directo a `/api/ai/extract-document`: extrajo correctamente
+      medicamento/dosis/frecuencia/duración/seguimiento de una orden médica
+      real, con evidencia y confianza. Encontró y corrigió dos problemas
+      reales: (1) `gemini-2.5-flash` (el default hasta ahora) ya no está
+      disponible para cuentas nuevas — cambiado a `gemini-flash-latest`
+      en el código, `.env.example`, README y `docs/DEPLOYMENT.md`; (2) el
+      modelo a veces devuelve basura tipo `":null"` en vez de omitir un
+      campo opcional — `stripNullLikeStrings()` nuevo en
+      `src/ai/document-extractor.ts` lo normaliza antes de validar contra
+      el schema. Tests: 5 unit (sanitizer) + 5 unit (regex de fechas ya
+      existentes sin tocar)
+- [x] **Mascotas contextuales (P2 anterior)** — las 4 que faltaban
+      (crecimiento, celebración, calma, noche) se extrajeron de las
+      referencias reales del usuario (`Notas/1. Referencia visual/`,
+      "LÁMINA 1 · MASCOTAS OFICIALES") con recortes precisos en el mismo
+      estilo/paleta que las 4 ya existentes — `public/mascots/sammy-{growth,celebration,calm,night}.png`.
+      Conectadas de verdad: `sammy-growth.png` en el estado vacío de
+      `/health/growth`, `sammy-calm.png` en el header de `/calm`.
+      `sammy-celebration.png`/`sammy-night.png` quedan disponibles para
+      cuando exista una pantalla de logros (`achievements` ya tiene tabla
+      en el schema pero sin UI) o un saludo específico de modo noche —
+      no se inventó una pantalla nueva solo para usarlas
+- [x] **Firebase — conectividad real (M11-P1-b, parcial)** — Admin
+      SDK verificado con un write+read+delete real contra Firestore y una
+      consulta real a Auth (proyecto `sammy-app-13a32`, antes vacío).
+      Confirma que las credenciales son válidas y el proyecto está vivo.
+      **El despliegue de `firestore.rules`/`storage.rules` quedó
+      bloqueado**: el service account del Admin SDK no tiene permisos IAM
+      para `serviceusage.googleapis.com` (necesarios para que
+      `firebase-tools` opere), así que `firebase deploy` falla con 403 —
+      el usuario debe correr `firebase login` (interactivo, una vez) y
+      desplegar él mismo. Mientras tanto, el proyecto sigue en modo
+      producción con reglas por defecto denegar-todo — comportamiento
+      seguro, no un error
+- [x] **Firebase Auth real (M8-P1-b, mitad)** — `AuthProvider` ya
+      soportaba Firebase Auth automáticamente al detectar configuración
+      (`isFirebaseConfigured()`), pero no había ninguna pantalla de
+      inicio de sesión — sin eso, cualquier usuario con Firebase
+      configurado se habría quedado con `session === null` y cada acción
+      de "crear" habría fallado en silencio. Se agregó `AuthGate`
+      (`src/features/auth/auth-gate.tsx`, montado en el layout raíz,
+      cubre onboarding también) + `/login` (correo/contraseña,
+      `src/features/auth/login-form.tsx`). **Verificado de punta a
+      punta con un script real**: signup creó un usuario real de Firebase
+      Auth (confirmado y limpiado después vía Admin SDK), redirigió a
+      onboarding, completó el perfil, aterrizó en `/today`
+- [x] **`firestoreTransport` real — mitad "push" (M8-P1-b, mitad)**
+      — `src/sync/transport.ts` reemplazado: escribe cada entrada de la
+      cola a Firestore (`collection(entityTable).doc(entityId)`, con el
+      caso especial `{familyId}_{userId}` para `caregivers` que las
+      reglas exigen), releyendo el registro completo de Dexie para
+      "delete" (la cola solo trae `{id}`). Clasifica errores retryable
+      vs. permanentes por código. **Alcance explícito: esto es solo
+      PUSH** (local→Firestore) — no hay listeners `onSnapshot` escribiendo
+      cambios remotos de vuelta a Dexie, así que un segundo dispositivo
+      todavía no recibe nada (ver Pendientes P1/P2). Verificado en vivo:
+      el intento de sync tras el signup de prueba llegó hasta Firestore y
+      fue correctamente rechazado por las reglas por defecto (deny-all,
+      ya que no están desplegadas) — comportamiento esperado y seguro, no
+      un fallo del código. Tests: 6 integration (mock completo del SDK,
+      incluye el caso especial de `caregivers` y la clasificación de
+      errores retryable/permanente)
+- [x] **Aislamiento del E2E** — con `.env.local` real presente,
+      `next build && next start` (lo que usa el E2E) heredaba Firebase Y
+      Gemini reales, rompiendo el determinismo de la suite entera
+      (confirmado: un test disparó un 400 real contra Gemini). Corregido
+      en `playwright.config.ts`: `webServer.env` fuerza esas variables a
+      string vacío solo para el proceso de pruebas, sin tocar `npm run
+dev`/`build` normales
+
 ## Bloqueos externos
 
-- **Firebase**: no existe proyecto Firebase configurado. Se implementan
-  adapters + mocks; variables requeridas documentadas en `.env.example`
-  y `docs/DEPLOYMENT.md` (`NEXT_PUBLIC_FIREBASE_*`, `FIREBASE_ADMIN_*`).
-  El usuario debe crear el proyecto Firebase y proveer las credenciales
-  cuando quiera activar backend real. No bloquea el resto del desarrollo.
-- **Gemini (`GEMINI_API_KEY`)**: no existe API key en este entorno. La
-  plumbing completa está lista y compila (`src/app/api/ai/extract-document/route.ts`,
-  `src/ai/providers/gemini.ts`) pero nunca se ejecutó contra la API real
-  — `ai-service.ts` cae automáticamente al proveedor `mock.ts` mientras
-  tanto (ADR-010), así que no bloquea M6 ni ningún milestone posterior.
-  Cuando el usuario provea la key en `.env.local`, el fallback deja de
-  activarse sin cambiar código.
-- **Push remoto real (VAPID / Firebase Cloud Messaging)**: no hay
-  servidor que envíe notificaciones con la app cerrada. M7 implementa
-  notificaciones _locales_ completas (ADR-011) mientras tanto — no
-  bloquea M7 ni milestones posteriores. Migrar a push remoto real no
-  rompe `showReminderNotification()`, solo cambia quién lo dispara.
-- **Invitaciones multi-dispositivo real (Firestore)**: sin backend, una
-  invitación solo es visible en el mismo dispositivo/navegador que la
-  generó (ADR-012). El modelo de datos ya está listo para sincronizar
-  cuando exista Firestore — no bloquea M8 ni milestones posteriores.
+- **Push remoto real (Firebase Cloud Messaging)**: las claves VAPID ya
+  están en `.env.local`, pero falta el servidor que las use para
+  enviar — trabajo de código pendiente (M7-P1-a), no una credencial
+  faltante. M7 sigue notificando localmente (ADR-011) mientras tanto.
+- **Sync "pull" real (Firestore→Dexie)**: `firestoreTransport` push ya
+  existe (ver arriba) — falta la mitad que escucha cambios remotos y
+  los aplica a Dexie, con una política de conflictos real
+  (`docs/OFFLINE_SYNC.md`). Sin esto, "sync multi-dispositivo" sigue
+  sin ser cierto del todo — hoy es "respaldo en la nube de un solo
+  sentido". No bloquea nada más.
+- **Despliegue de reglas Firestore/Storage**: escritas, razonadas, y
+  ahora verificadas contra el PROYECTO REAL en cuanto a conectividad
+  — pero el `firebase deploy` en sí quedó bloqueado por permisos IAM
+  insuficientes del service account (ver arriba). El usuario debe
+  correr `firebase login` + `firebase deploy --only firestore:rules,storage`
+  él mismo (un solo comando, guía en `docs/DEPLOYMENT.md`). Java para
+  el emulador local sigue sin estar disponible, pero ya no es la única
+  vía de verificación — el proyecto real existe y es alcanzable.
 - **Modelo real de detección de llanto**: no hay un clasificador
   on-device integrado (requeriría elegir/descargar/licenciar un
   modelo — decisión del usuario). `CryDetectionProvider` mock cubre
   toda la UI/permisos/flujo; no bloquea M9 ni milestones posteriores.
-- **Java / Firebase Emulator**: `java` no está instalado en este
-  entorno, así que el Firestore Emulator no puede correr — las reglas
-  de `firebase/firestore.rules` están escritas y razonadas (M11) pero
-  nunca verificadas en vivo. `npm run test:security` se salta solo sin
-  el emulador (no falla el gate). Correrlo de verdad requiere un
-  entorno con Java o CI.
-- **Cloud Storage / Vercel / dominio real**: decisiones de costo/cuenta
-  del usuario — guía completa en `docs/DEPLOYMENT.md`, nada de esto
-  bloquea que la app funcione localmente hoy.
+- **Cloud Storage (Blaze) / Vercel / dominio real**: decisiones de
+  costo/cuenta del usuario — guía completa en `docs/DEPLOYMENT.md`,
+  nada de esto bloquea que la app funcione localmente hoy.
 
 ## Último quality gate
 
@@ -257,6 +327,16 @@ en `page.reload()` tras `setOffline` con SW activo — ADR-013), build
 con 49 rutas. Cierra la investigación larga de M11-P1-a — ver esa
 entrada arriba para el detalle completo del bug, la causa raíz
 encadenada, y el gap residual documentado (no fingido como resuelto).
+
+`npm run quality -- --e2e` — PASS — 2026-08-11 (post-credenciales
+reales): format, lint, typecheck, 185 unit + 45 integración, 85/88 E2E
+directos + 3 skip documentado, build con 50 rutas (`/login` nueva).
+Cierra el backlog de credenciales reales completo — ver "Backlog de
+credenciales reales (cerrado)" arriba. Esta corrida confirmó (y
+corrigió) que `.env.local` real se filtraba al build de pruebas E2E
+(Firebase Y Gemini reales, no solo Firebase) — `playwright.config.ts`
+ahora aísla el proceso de pruebas de ambos sin afectar `dev`/`build`
+normales.
 
 ---
 

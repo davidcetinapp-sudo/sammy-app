@@ -40,5 +40,27 @@ export default defineConfig({
     url: baseURL,
     reuseExistingServer: !process.env.CI,
     timeout: 180_000,
+    // Fuerza modo local-only (ADR-012) y proveedor de IA mock (ADR-010)
+    // para todo el E2E aunque el desarrollador tenga un `.env.local`
+    // real con Firebase/Gemini configurados — si no, `isFirebaseConfigured()`
+    // sería `true` en el build de pruebas y `AuthGate` (M8-P1-b)
+    // mandaría cada test a /login en vez del flujo de onboarding local
+    // que la suite entera asume, y `ai-document-review.spec.ts` le
+    // pegaría a la API real de Gemini en vez del mock determinístico
+    // (lento, con costo real, y no reproducible — confirmado: un test
+    // real disparó un 400 INVALID_ARGUMENT contra Gemini en un run).
+    // Un string vacío gana sobre `.env.local` (Next.js nunca
+    // sobreescribe una variable de entorno que el proceso ya trae
+    // puesta) y tanto `getFirebaseClientConfig()` como la ruta de
+    // `/api/ai/extract-document` lo tratan igual que "ausente".
+    env: {
+      NEXT_PUBLIC_FIREBASE_API_KEY: "",
+      NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN: "",
+      NEXT_PUBLIC_FIREBASE_PROJECT_ID: "",
+      NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET: "",
+      NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID: "",
+      NEXT_PUBLIC_FIREBASE_APP_ID: "",
+      GEMINI_API_KEY: "",
+    },
   },
 });

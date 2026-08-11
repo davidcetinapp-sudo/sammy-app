@@ -6,8 +6,17 @@ import { usePrimaryBaby } from "@/features/baby/use-primary-baby";
 import { useAuth } from "@/features/auth/auth-context";
 import { createGrowthMeasurement } from "@/db/repositories/growth-repository";
 import { HealthSectionHeader } from "@/features/health/health-section-header";
+import { AreaGuard } from "@/features/permissions/area-guard";
 
 export default function NewGrowthMeasurementPage() {
+  return (
+    <AreaGuard area="growth" mode="edit">
+      <NewGrowthMeasurementForm />
+    </AreaGuard>
+  );
+}
+
+function NewGrowthMeasurementForm() {
   const router = useRouter();
   const baby = usePrimaryBaby();
   const { session } = useAuth();

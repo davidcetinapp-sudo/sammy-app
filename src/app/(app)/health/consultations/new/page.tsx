@@ -6,8 +6,17 @@ import { usePrimaryBaby } from "@/features/baby/use-primary-baby";
 import { useAuth } from "@/features/auth/auth-context";
 import { createConsultation } from "@/db/repositories/consultation-repository";
 import { HealthSectionHeader } from "@/features/health/health-section-header";
+import { AreaGuard } from "@/features/permissions/area-guard";
 
 export default function NewConsultationPage() {
+  return (
+    <AreaGuard area="health" mode="edit">
+      <NewConsultationForm />
+    </AreaGuard>
+  );
+}
+
+function NewConsultationForm() {
   const router = useRouter();
   const baby = usePrimaryBaby();
   const { session } = useAuth();

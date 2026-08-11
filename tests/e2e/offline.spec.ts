@@ -22,7 +22,7 @@ async function completeOnboarding(page: import("@playwright/test").Page) {
  */
 async function warmUpRoutes(page: import("@playwright/test").Page) {
   await page.getByRole("link", { name: "Registro rápido" }).click();
-  await page.getByRole("link", { name: "Pañal" }).click();
+  await page.getByRole("link", { name: "Pañal" }).first().click();
   await page.getByRole("link", { name: "Historia" }).click();
   await page.getByRole("link", { name: "Hoy" }).click();
   await expect(page).toHaveURL(/\/today$/);
@@ -60,7 +60,9 @@ test.describe("M11 — Offline real", () => {
     await context.setOffline(true);
 
     await page.getByRole("link", { name: "Registro rápido" }).click();
-    await page.getByRole("link", { name: "Pañal" }).click();
+    // "Pañal" puede aparecer dos veces (Frecuentes + cuadrícula
+    // completa) si `warmUpRoutes` ya lo visitó antes — ver M3-P1-b.
+    await page.getByRole("link", { name: "Pañal" }).first().click();
     await page.getByRole("button", { name: "Mojado" }).click();
     await expect(page.getByText("Pañal registrado")).toBeVisible();
 
@@ -77,7 +79,9 @@ test.describe("M11 — Offline real", () => {
 
     await context.setOffline(true);
     await page.getByRole("link", { name: "Registro rápido" }).click();
-    await page.getByRole("link", { name: "Pañal" }).click();
+    // "Pañal" puede aparecer dos veces (Frecuentes + cuadrícula
+    // completa) si `warmUpRoutes` ya lo visitó antes — ver M3-P1-b.
+    await page.getByRole("link", { name: "Pañal" }).first().click();
     await page.getByRole("button", { name: "Deposición" }).click();
     await expect(page.getByText("Pañal registrado")).toBeVisible();
 

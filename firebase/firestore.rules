@@ -15,20 +15,19 @@ rules_version = '2';
 //     local. Permite validar membership con `exists()`/`get()` sin
 //     queries (Firestore rules no soportan "where" arbitrario).
 //
-// GAP CONOCIDO (documentado, no fingido — ver docs/PROGRESS.md M11-P1-a):
-// la creación de un CaregiverRecord vía invitación debería validarse
-// contra el `InvitationRecord` correspondiente (rol/permisos copiados
-// de la invitación, no enviados libremente por el cliente). Eso
-// requiere un campo `sourceInvitationId` en `CaregiverRecord` que hoy
-// no existe en el schema (`src/db/schema.ts`) porque el flujo de
-// invitación (M8) solo corre local-only ("dispositivo compartido",
-// ADR-012) — no hay `firestoreTransport` real todavía que necesite
-// esa validación. Se agrega cuando se implemente la sincronización.
-// Mientras tanto, la creación de cuidadores no-owner queda denegada
-// por completo desde Firestore (ver bloque `caregivers` abajo) — el
-// bootstrap de Owner (creador de la familia) sí es seguro de validar
-// hoy porque usa `families.createdBy`, un campo que el propio
-// servidor ya validó al crear la familia.
+// Alta de cuidador vía invitación (M11-P1-c, cerrado): `CaregiverRecord`
+// ahora tiene `sourceInvitationId` (src/db/schema.ts) — la regla de
+// creación abajo valida que el `InvitationRecord` referenciado exista,
+// pertenezca a la misma familia, tenga el mismo rol/permisos que se
+// intenta escribir, y no esté ya usada. No valida expiración
+// (`expiresAt` es un string ISO en el dominio; comparar contra
+// `request.time`, un Timestamp, requiere parseo que Firestore Rules no
+// ofrece de forma directa) — el cliente ya rechaza invitaciones
+// vencidas antes de intentar el create, así que el peor caso es un
+// create servidor que el cliente nunca dispara intencionalmente; se
+// deja anotado como límite conocido, no fingido como resuelto. El
+// bootstrap de Owner (creador de la familia) sigue validado aparte,
+// vía `families.createdBy`.
 //
 // SIN emulador probado en este entorno (Java no disponible aquí —
 // ver docs/PROGRESS.md "Bloqueos externos"). Reglas escritas y
@@ -88,6 +87,18 @@ service cloud.firestore {
     function canView(familyId, area) { return isMember(familyId) && hasAreaAccess(familyId, area, 'view'); }
     function canEdit(familyId, area) { return isMember(familyId) && hasAreaAccess(familyId, area, 'edit'); }
 
+    // Espejo del flujo de canje en src/app/(app)/join/[id]/page.tsx:
+    // el rol/permisos del nuevo cuidador deben coincidir exactamente
+    // con los de la invitación (nunca elegidos libremente por el
+    // cliente), y la invitación no debe estar ya usada.
+    function invitationMatches(data) {
+      let inv = get(/databases/$(database)/documents/invitations/$(data.sourceInvitationId)).data;
+      return inv.familyId == data.familyId
+        && inv.role == data.role
+        && inv.permissions == data.permissions
+        && (!('usedAt' in inv) || inv.usedAt == null);
+    }
+
     // ---- Usuario ------------------------------------------------------
 
     match /users/{userId} {
@@ -108,16 +119,19 @@ service cloud.firestore {
 
     match /caregivers/{membershipId} {
       allow read: if isMember(resource.data.familyId);
-      // Solo un caso legítimo de creación hoy: el creador de la
-      // familia se registra como Owner. Unirse vía invitación queda
-      // DENEGADO hasta que exista `sourceInvitationId` (ver nota GAP
-      // CONOCIDO arriba) — evita que un cliente se auto-asigne un
-      // rol/permiso arbitrario sin invitación real.
+      // Dos caminos legítimos de creación: (1) bootstrap del Owner
+      // fundador de la familia, o (2) alta vía invitación real y sin
+      // usar, con el mismo rol/permisos que ésta declara — nunca
+      // elegidos libremente por el cliente. Ver `invitationMatches()`.
       allow create: if isSignedIn()
         && request.resource.data.userId == request.auth.uid
-        && request.resource.data.role == 'owner'
-        && isFamilyCreator(request.resource.data.familyId)
-        && membershipId == request.resource.data.familyId + '_' + request.auth.uid;
+        && membershipId == request.resource.data.familyId + '_' + request.auth.uid
+        && (
+          (request.resource.data.role == 'owner'
+            && isFamilyCreator(request.resource.data.familyId))
+          || (request.resource.data.sourceInvitationId != null
+            && invitationMatches(request.resource.data))
+        );
       // Cambiar rol/permisos o revocar acceso: solo el Owner, y nunca
       // sobre su propio registro (evita que el único Owner se quite a
       // sí mismo el rol sin dejar reemplazo).

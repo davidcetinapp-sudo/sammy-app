@@ -6,6 +6,7 @@ import { usePrimaryBaby } from "@/features/baby/use-primary-baby";
 import { useAuth } from "@/features/auth/auth-context";
 import { createTreatment } from "@/db/repositories/treatment-repository";
 import { HealthSectionHeader } from "@/features/health/health-section-header";
+import { AreaGuard } from "@/features/permissions/area-guard";
 
 /**
  * Registro manual de tratamiento. SAMMY jamás calcula una dosis por
@@ -15,6 +16,14 @@ import { HealthSectionHeader } from "@/features/health/health-section-header";
  * principio: solo texto extraído + confirmación humana, nunca cálculo.
  */
 export default function NewTreatmentPage() {
+  return (
+    <AreaGuard area="treatments" mode="edit">
+      <NewTreatmentForm />
+    </AreaGuard>
+  );
+}
+
+function NewTreatmentForm() {
   const router = useRouter();
   const baby = usePrimaryBaby();
   const { session } = useAuth();

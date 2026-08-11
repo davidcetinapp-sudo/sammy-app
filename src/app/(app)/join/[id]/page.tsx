@@ -64,6 +64,7 @@ export default function JoinFamilyPage() {
           role: invitation.role,
           permissions: invitation.permissions,
           invitedBy: invitation.createdBy,
+          sourceInvitationId: invitation.id,
         },
         session.uid,
       );

@@ -68,6 +68,29 @@ test.describe("M5 — Salud", () => {
     await expect(page.getByText("5 ml")).toBeVisible();
   });
 
+  test("logs manual medication administrations from the treatment detail (M5-P1-a)", async ({
+    page,
+  }) => {
+    await completeOnboarding(page);
+
+    await page.goto("/health/treatments/new");
+    await page.getByPlaceholder("Acetaminofén").fill("Ibuprofeno");
+    await page.getByPlaceholder(/Según indicación/).fill("Indicación de pediatría 10/08");
+    await page.getByPlaceholder("5 días").fill("5 días");
+    await page.getByRole("button", { name: "Guardar" }).click();
+    await expect(page).toHaveURL(/\/health\/treatments$/);
+
+    await page.getByText("Ibuprofeno").click();
+    await expect(page).toHaveURL(/\/health\/treatments\/[^/]+$/);
+    await expect(page.getByText(/^Día 1 de 5$/)).toBeVisible();
+
+    await page.getByRole("button", { name: "Tomada" }).click();
+    await expect(page.getByText("Dosis tomada")).toBeVisible();
+
+    await page.getByRole("button", { name: "Omitida" }).click();
+    await expect(page.getByText("Dosis omitida")).toBeVisible();
+  });
+
   test("creates a vaccine record", async ({ page }) => {
     await completeOnboarding(page);
 

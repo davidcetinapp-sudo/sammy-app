@@ -5,6 +5,7 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { usePrimaryBaby } from "@/features/baby/use-primary-baby";
 import { listConsultationsForBaby } from "@/db/repositories/consultation-repository";
 import { HealthSectionHeader } from "@/features/health/health-section-header";
+import { AreaGuard } from "@/features/permissions/area-guard";
 import { cn } from "@/lib/cn";
 import type { ConsultationStatus } from "@/db/schema";
 
@@ -23,6 +24,14 @@ const STATUS_CLASSES: Record<ConsultationStatus, string> = {
 };
 
 export default function ConsultationsPage() {
+  return (
+    <AreaGuard area="health" mode="view">
+      <ConsultationsPageContent />
+    </AreaGuard>
+  );
+}
+
+function ConsultationsPageContent() {
   const baby = usePrimaryBaby();
   const consultations = useLiveQuery(
     async () => (baby ? listConsultationsForBaby(baby.id) : []),

@@ -126,6 +126,19 @@ describe("prioritize", () => {
     expect(earlier.score).toBeGreaterThan(later.score);
   });
 
+  it("pinning boosts an item's score without affecting unpinned items", () => {
+    const dueAt = "2026-08-10T15:00:00";
+    const [pinned, unpinned] = prioritize(
+      [
+        { id: "pinned", title: "Fijado", dueAt, ...base, pinned: true },
+        { id: "unpinned", title: "Sin fijar", dueAt, ...base },
+      ],
+      now,
+    );
+    expect(pinned!.id).toBe("pinned");
+    expect(pinned!.score).toBeGreaterThan(unpinned!.score);
+  });
+
   it("fatigue penalty: never groups items of different types together", () => {
     const items: PriorityInput[] = [
       { id: "a", title: "a", dueAt: "2026-08-10T14:10:00", type: "medication", ...base },

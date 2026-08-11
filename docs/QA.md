@@ -90,3 +90,9 @@ una tarea que cierra milestone o antes de un release.
 <!-- quality-gate-run --> 2026-08-11T01:04:55.251Z | PASS | format:check:ok | lint:ok | typecheck:ok | test:ok | test:integration:ok | test:e2e:ok | build:ok
 
 <!-- quality-gate-run --> 2026-08-11T01:44:49.992Z | PASS | format:check:ok | lint:ok | typecheck:ok | test:ok | test:integration:ok | test:e2e:ok | build:ok
+
+<!-- quality-gate-run --> 2026-08-11T17:33:25.897Z | FAIL | format:check:fail
+
+<!-- quality-gate-run --> 2026-08-11T17:38:25.822Z | FAIL | format:check:ok | lint:ok | typecheck:ok | test:ok | test:integration:ok | test:e2e:fail
+
+<!-- quality-gate-run --> 2026-08-11T17:48:56.021Z | PASS | format:check:ok | lint:ok | typecheck:ok | test:ok | test:integration:ok | test:e2e:ok | build:ok

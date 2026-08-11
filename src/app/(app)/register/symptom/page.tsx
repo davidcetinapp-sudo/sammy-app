@@ -9,6 +9,7 @@ import {
 } from "@/db/repositories/symptom-repository";
 import { QuickLogHeader } from "@/features/register/quick-log-header";
 import { SavedConfirmation } from "@/features/register/saved-confirmation";
+import { AreaGuard } from "@/features/permissions/area-guard";
 import { cn } from "@/lib/cn";
 import type { SymptomEventRecord } from "@/db/schema";
 
@@ -31,6 +32,14 @@ const TYPES: { value: SymptomEventRecord["type"]; label: string }[] = [
  * profesional, nunca sustituirla.
  */
 export default function RegisterSymptomPage() {
+  return (
+    <AreaGuard area="routine" mode="edit">
+      <RegisterSymptomForm />
+    </AreaGuard>
+  );
+}
+
+function RegisterSymptomForm() {
   const baby = usePrimaryBaby();
   const { session } = useAuth();
   const [type, setType] = useState<SymptomEventRecord["type"]>("temperature");

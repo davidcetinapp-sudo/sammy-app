@@ -12,9 +12,19 @@ import {
 } from "@/db/repositories/sleep-repository";
 import { QuickLogHeader } from "@/features/register/quick-log-header";
 import { SavedConfirmation } from "@/features/register/saved-confirmation";
+import { BackfillTimeField } from "@/features/register/backfill-time-field";
+import { AreaGuard } from "@/features/permissions/area-guard";
 import type { SleepSessionRecord } from "@/db/schema";
 
 export default function RegisterSleepPage() {
+  return (
+    <AreaGuard area="routine" mode="edit">
+      <RegisterSleepForm />
+    </AreaGuard>
+  );
+}
+
+function RegisterSleepForm() {
   const baby = usePrimaryBaby();
   const { session } = useAuth();
   const activeSession = useActiveSleepSession(baby?.id);
@@ -22,6 +32,8 @@ export default function RegisterSleepPage() {
   const [lastSaved, setLastSaved] = useState<SleepSessionRecord | null>(null);
   const [undoing, setUndoing] = useState(false);
   const [pending, setPending] = useState(false);
+  const [startedAtOverride, setStartedAtOverride] = useState<string | null>(null);
+  const [endedAtOverride, setEndedAtOverride] = useState<string | null>(null);
 
   async function startSleep(kind: SleepSessionRecord["kind"]) {
     if (!baby || !session || pending) return;
@@ -32,11 +44,12 @@ export default function RegisterSleepPage() {
           familyId: baby.familyId,
           babyId: baby.id,
           kind,
-          startedAt: new Date().toISOString(),
+          startedAt: startedAtOverride ?? new Date().toISOString(),
         },
         session.uid,
       );
       setLastSaved(record);
+      setStartedAtOverride(null);
     } finally {
       setPending(false);
     }
@@ -47,9 +60,10 @@ export default function RegisterSleepPage() {
     setPending(true);
     try {
       const record = await updateSleepSession(activeSession.id, {
-        endedAt: new Date().toISOString(),
+        endedAt: endedAtOverride ?? new Date().toISOString(),
       });
       setLastSaved(record);
+      setEndedAtOverride(null);
     } finally {
       setPending(false);
     }
@@ -90,9 +104,20 @@ export default function RegisterSleepPage() {
           aria-busy="true"
         />
       ) : activeSession ? (
-        <ActiveSleepCard session={activeSession} onEnd={endSleep} pending={pending} />
+        <ActiveSleepCard
+          session={activeSession}
+          onEnd={endSleep}
+          pending={pending}
+          endedAtOverride={endedAtOverride}
+          onEndedAtChange={setEndedAtOverride}
+        />
       ) : (
         <div className="flex flex-col gap-3">
+          <BackfillTimeField
+            label="Hora de inicio"
+            value={startedAtOverride}
+            onChange={setStartedAtOverride}
+          />
           <button
             type="button"
             onClick={() => startSleep("nap")}
@@ -104,7 +129,9 @@ export default function RegisterSleepPage() {
               <span className="text-text-primary block font-semibold">
                 Empezó una siesta
               </span>
-              <span className="text-text-secondary block text-sm">Ahora mismo</span>
+              <span className="text-text-secondary block text-sm">
+                {startedAtOverride ? "Hora elegida" : "Ahora mismo"}
+              </span>
             </span>
           </button>
           <button
@@ -118,7 +145,9 @@ export default function RegisterSleepPage() {
               <span className="text-text-primary block font-semibold">
                 Empezó sueño nocturno
               </span>
-              <span className="text-text-secondary block text-sm">Ahora mismo</span>
+              <span className="text-text-secondary block text-sm">
+                {startedAtOverride ? "Hora elegida" : "Ahora mismo"}
+              </span>
             </span>
           </button>
         </div>
@@ -131,10 +160,14 @@ function ActiveSleepCard({
   session,
   onEnd,
   pending,
+  endedAtOverride,
+  onEndedAtChange,
 }: {
   session: SleepSessionRecord;
   onEnd: () => void;
   pending: boolean;
+  endedAtOverride: string | null;
+  onEndedAtChange: (iso: string | null) => void;
 }) {
   const [now, setNow] = useState(() => Date.now());
 
@@ -164,6 +197,11 @@ function ActiveSleepCard({
           · {elapsedMin} min
         </p>
       </div>
+      <BackfillTimeField
+        label="Hora de fin"
+        value={endedAtOverride}
+        onChange={onEndedAtChange}
+      />
       <button
         type="button"
         onClick={onEnd}

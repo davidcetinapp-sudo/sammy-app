@@ -6,8 +6,17 @@ import { usePrimaryBaby } from "@/features/baby/use-primary-baby";
 import { useAuth } from "@/features/auth/auth-context";
 import { createExam } from "@/db/repositories/exam-repository";
 import { HealthSectionHeader } from "@/features/health/health-section-header";
+import { AreaGuard } from "@/features/permissions/area-guard";
 
 export default function NewExamPage() {
+  return (
+    <AreaGuard area="health" mode="edit">
+      <NewExamForm />
+    </AreaGuard>
+  );
+}
+
+function NewExamForm() {
   const router = useRouter();
   const baby = usePrimaryBaby();
   const { session } = useAuth();

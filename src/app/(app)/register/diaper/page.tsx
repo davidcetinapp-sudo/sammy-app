@@ -10,6 +10,7 @@ import {
 } from "@/db/repositories/diaper-repository";
 import { QuickLogHeader } from "@/features/register/quick-log-header";
 import { SavedConfirmation } from "@/features/register/saved-confirmation";
+import { AreaGuard } from "@/features/permissions/area-guard";
 import type { DiaperEventRecord } from "@/db/schema";
 
 const OPTIONS: {
@@ -23,6 +24,14 @@ const OPTIONS: {
 ];
 
 export default function RegisterDiaperPage() {
+  return (
+    <AreaGuard area="routine" mode="edit">
+      <RegisterDiaperForm />
+    </AreaGuard>
+  );
+}
+
+function RegisterDiaperForm() {
   const baby = usePrimaryBaby();
   const { session } = useAuth();
   const [lastSaved, setLastSaved] = useState<DiaperEventRecord | null>(null);

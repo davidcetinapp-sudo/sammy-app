@@ -5,6 +5,8 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { usePrimaryBaby } from "@/features/baby/use-primary-baby";
 import { listExamsForBaby, updateExam } from "@/db/repositories/exam-repository";
 import { HealthSectionHeader } from "@/features/health/health-section-header";
+import { AreaGuard } from "@/features/permissions/area-guard";
+import { useAreaAccess } from "@/features/permissions/use-area-access";
 import { cn } from "@/lib/cn";
 import type { ExamStatus } from "@/db/schema";
 
@@ -35,7 +37,16 @@ const STATUS_CLASSES: Record<ExamStatus, string> = {
 /** Exámenes: sección 20 del master doc. Alerta visual cuando hay
  * resultado cargado sin revisar — nunca interpreta clínicamente. */
 export default function ExamsPage() {
+  return (
+    <AreaGuard area="health" mode="view">
+      <ExamsPageContent />
+    </AreaGuard>
+  );
+}
+
+function ExamsPageContent() {
   const baby = usePrimaryBaby();
+  const { canEdit } = useAreaAccess("health");
   const exams = useLiveQuery(
     async () => (baby ? listExamsForBaby(baby.id) : []),
     [baby?.id],
@@ -102,7 +113,7 @@ export default function ExamsPage() {
                   {STATUS_LABEL[exam.status]}
                 </span>
               </div>
-              {exam.status !== "reviewed" ? (
+              {exam.status !== "reviewed" && canEdit ? (
                 <button
                   type="button"
                   onClick={() => advanceStatus(exam.id, exam.status)}

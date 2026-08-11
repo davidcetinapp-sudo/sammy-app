@@ -6,6 +6,7 @@ import { usePrimaryBaby } from "@/features/baby/use-primary-baby";
 import { listGrowthMeasurementsForBaby } from "@/db/repositories/growth-repository";
 import { HealthSectionHeader } from "@/features/health/health-section-header";
 import { GrowthChart } from "@/features/health/growth-chart";
+import { AreaGuard } from "@/features/permissions/area-guard";
 import { cn } from "@/lib/cn";
 
 type Metric = "weightKg" | "lengthCm" | "headCircumferenceCm";
@@ -22,6 +23,14 @@ const METRICS: { value: Metric; label: string; unit: string; accent: string }[] 
 ];
 
 export default function GrowthPage() {
+  return (
+    <AreaGuard area="growth" mode="view">
+      <GrowthPageContent />
+    </AreaGuard>
+  );
+}
+
+function GrowthPageContent() {
   const baby = usePrimaryBaby();
   const measurements = useLiveQuery(
     async () => (baby ? listGrowthMeasurementsForBaby(baby.id) : []),

@@ -181,9 +181,14 @@ export default function TodayPage() {
       <section className="bg-surface shadow-sammy rounded-lg p-4">
         <div className="mb-3 flex items-center justify-between">
           <h2 className="text-text-primary text-base font-bold">Hoy hasta ahora</h2>
-          <Link href="/history" className="text-teal text-sm font-semibold">
-            Ver historia →
-          </Link>
+          <div className="flex items-center gap-3">
+            <Link href="/today/summary" className="text-teal text-sm font-semibold">
+              Resumen →
+            </Link>
+            <Link href="/history" className="text-teal text-sm font-semibold">
+              Ver historia →
+            </Link>
+          </div>
         </div>
         {stats === undefined ? (
           <div

@@ -123,6 +123,98 @@ describe.skipIf(!available)("firestore.rules", () => {
     );
   });
 
+  it("allows joining via a real, unused, matching invitation (M11-P1-c)", async () => {
+    const INVITATION_ID = "inv_1";
+    const permissions = {
+      routine: true,
+      growth: false,
+      health: false,
+      documents: false,
+      treatments: false,
+      settings: false,
+    };
+    await env.withSecurityRulesDisabled(async (context) => {
+      await setDoc(doc(context.firestore(), "invitations", INVITATION_ID), {
+        familyId: FAMILY_ID,
+        role: "viewer",
+        permissions,
+      });
+    });
+
+    const invitee = env.authenticatedContext(OTHER_UID);
+    await assertSucceeds(
+      setDoc(doc(invitee.firestore(), "caregivers", `${FAMILY_ID}_${OTHER_UID}`), {
+        familyId: FAMILY_ID,
+        userId: OTHER_UID,
+        role: "viewer",
+        permissions,
+        sourceInvitationId: INVITATION_ID,
+      }),
+    );
+  });
+
+  it("denies joining with a role that doesn't match the referenced invitation", async () => {
+    const INVITATION_ID = "inv_2";
+    const permissions = {
+      routine: true,
+      growth: false,
+      health: false,
+      documents: false,
+      treatments: false,
+      settings: false,
+    };
+    await env.withSecurityRulesDisabled(async (context) => {
+      await setDoc(doc(context.firestore(), "invitations", INVITATION_ID), {
+        familyId: FAMILY_ID,
+        role: "viewer",
+        permissions,
+      });
+    });
+
+    const invitee = env.authenticatedContext(OTHER_UID);
+    await assertFails(
+      setDoc(doc(invitee.firestore(), "caregivers", `${FAMILY_ID}_${OTHER_UID}`), {
+        familyId: FAMILY_ID,
+        userId: OTHER_UID,
+        role: "owner", // escalando el rol respecto a la invitación real
+        permissions,
+        sourceInvitationId: INVITATION_ID,
+      }),
+    );
+  });
+
+  it("denies joining via an already-used invitation", async () => {
+    const INVITATION_ID = "inv_3";
+    const permissions = {
+      routine: true,
+      growth: false,
+      health: false,
+      documents: false,
+      treatments: false,
+      settings: false,
+    };
+    await env.withSecurityRulesDisabled(async (context) => {
+      await setDoc(doc(context.firestore(), "invitations", INVITATION_ID), {
+        familyId: FAMILY_ID,
+        role: "viewer",
+        permissions,
+        usedAt: new Date().toISOString(),
+        usedByUserId: "someone_else",
+      });
+    });
+
+    const invitee = env.authenticatedContext(OTHER_UID);
+    await assertFails(
+      setDoc(doc(invitee.firestore(), "caregivers", `${FAMILY_ID}_${OTHER_UID}`), {
+        familyId: FAMILY_ID,
+        userId: OTHER_UID,
+        role: "viewer",
+        permissions,
+        sourceInvitationId: INVITATION_ID,
+      }),
+    );
+  });
+
   it("denies the owner from deleting their own caregiver record (no orphaned family)", async () => {
     const owner = env.authenticatedContext(OWNER_UID);
     await assertFails(

@@ -10,6 +10,8 @@ import {
 } from "@/db/repositories/feeding-repository";
 import { QuickLogHeader } from "@/features/register/quick-log-header";
 import { SavedConfirmation } from "@/features/register/saved-confirmation";
+import { BackfillTimeField } from "@/features/register/backfill-time-field";
+import { AreaGuard } from "@/features/permissions/area-guard";
 import { cn } from "@/lib/cn";
 import type { FeedingSessionRecord } from "@/db/schema";
 
@@ -24,25 +26,34 @@ interface SaveFeedingInput {
 }
 
 export default function RegisterFeedingPage() {
+  return (
+    <AreaGuard area="routine" mode="edit">
+      <RegisterFeedingForm />
+    </AreaGuard>
+  );
+}
+
+function RegisterFeedingForm() {
   const baby = usePrimaryBaby();
   const { session } = useAuth();
   const [method, setMethod] = useState<Method | null>(null);
   const [lastSaved, setLastSaved] = useState<FeedingSessionRecord | null>(null);
   const [undoing, setUndoing] = useState(false);
   const [pending, setPending] = useState(false);
+  const [atOverride, setAtOverride] = useState<string | null>(null);
 
   async function save(input: SaveFeedingInput) {
     if (!baby || !session || pending) return;
     setPending(true);
     try {
-      const now = new Date().toISOString();
+      const at = atOverride ?? new Date().toISOString();
       const record = await createFeedingSession(
         {
           familyId: baby.familyId,
           babyId: baby.id,
           method: input.method,
-          startedAt: now,
-          endedAt: now,
+          startedAt: at,
+          endedAt: at,
           side: input.side,
           bottleContent: input.bottleContent,
           amountMl: input.amountMl,
@@ -51,6 +62,7 @@ export default function RegisterFeedingPage() {
         session.uid,
       );
       setLastSaved(record);
+      setAtOverride(null);
     } finally {
       setPending(false);
     }
@@ -105,6 +117,7 @@ export default function RegisterFeedingPage() {
         </div>
       ) : method === "breastfeeding" ? (
         <div className="flex flex-col gap-3">
+          <BackfillTimeField label="Hora" value={atOverride} onChange={setAtOverride} />
           <p className="text-text-secondary text-sm">¿De qué lado?</p>
           <div className="flex gap-3">
             <button
@@ -126,9 +139,15 @@ export default function RegisterFeedingPage() {
           </div>
         </div>
       ) : method === "bottle" ? (
-        <BottleForm pending={pending} onSave={save} />
+        <div className="flex flex-col gap-3">
+          <BackfillTimeField label="Hora" value={atOverride} onChange={setAtOverride} />
+          <BottleForm pending={pending} onSave={save} />
+        </div>
       ) : (
-        <SolidForm pending={pending} onSave={save} />
+        <div className="flex flex-col gap-3">
+          <BackfillTimeField label="Hora" value={atOverride} onChange={setAtOverride} />
+          <SolidForm pending={pending} onSave={save} />
+        </div>
       )}
     </div>
   );

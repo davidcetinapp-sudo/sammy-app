@@ -4,9 +4,14 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { usePrimaryBaby } from "@/features/baby/use-primary-baby";
 import { useAuth } from "@/features/auth/auth-context";
-import { createDocumentRecord } from "@/db/repositories/document-repository";
+import {
+  createDocumentRecord,
+  listDocumentsForBaby,
+} from "@/db/repositories/document-repository";
 import { localFileProvider } from "@/lib/storage/local-file-provider";
+import { computeFileHash } from "@/lib/storage/file-hash";
 import { HealthSectionHeader } from "@/features/health/health-section-header";
+import { AreaGuard } from "@/features/permissions/area-guard";
 import { cn } from "@/lib/cn";
 import type { DocumentRecord } from "@/db/schema";
 
@@ -20,6 +25,14 @@ const TYPES: { value: DocumentRecord["type"]; label: string }[] = [
 ];
 
 export default function NewDocumentPage() {
+  return (
+    <AreaGuard area="documents" mode="edit">
+      <NewDocumentForm />
+    </AreaGuard>
+  );
+}
+
+function NewDocumentForm() {
   const router = useRouter();
   const baby = usePrimaryBaby();
   const { session } = useAuth();
@@ -27,12 +40,22 @@ export default function NewDocumentPage() {
   const [type, setType] = useState<DocumentRecord["type"]>("other");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [duplicateWarning, setDuplicateWarning] = useState(false);
 
   async function save() {
     if (!baby || !session || !file || pending) return;
     setPending(true);
     setError(null);
     try {
+      const hash = await computeFileHash(file);
+      if (!duplicateWarning) {
+        const existing = await listDocumentsForBaby(baby.id);
+        if (existing.some((d) => d.hash === hash)) {
+          setDuplicateWarning(true);
+          setPending(false);
+          return;
+        }
+      }
       const storageRef = await localFileProvider.save(file);
       await createDocumentRecord(
         {
@@ -41,6 +64,7 @@ export default function NewDocumentPage() {
           type: file.type.startsWith("image/") ? "image" : type,
           fileName: file.name,
           storageRef,
+          hash,
           aiStatus: "not_processed",
           extractionConfirmed: false,
         },
@@ -64,11 +88,20 @@ export default function NewDocumentPage() {
         <input
           type="file"
           accept="image/*,.pdf"
-          onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+          onChange={(e) => {
+            setFile(e.target.files?.[0] ?? null);
+            setDuplicateWarning(false);
+          }}
           className="border-border bg-surface text-text-primary file:rounded-pill file:bg-surface-muted rounded-md border px-4 py-3 text-sm outline-none file:mr-3 file:border-0 file:px-3 file:py-1.5 file:text-sm file:font-semibold"
         />
       </label>
       {error ? <p className="text-coral text-sm font-semibold">{error}</p> : null}
+      {duplicateWarning ? (
+        <p className="text-amber bg-amber/10 rounded-md px-3 py-2 text-sm font-semibold">
+          Ya subiste un archivo idéntico antes. Pulsa &quot;Guardar&quot; de nuevo para
+          subirlo igual.
+        </p>
+      ) : null}
 
       <fieldset className="flex flex-col gap-1.5">
         <legend className="text-text-primary text-sm font-semibold">

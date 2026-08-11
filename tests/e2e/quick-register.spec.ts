@@ -54,6 +54,55 @@ test("starts and ends a sleep session, reflected on Today and Historia", async (
   await expect(page.getByText("Sueño").first()).toBeVisible();
 });
 
+test("backfills a sleep session start time instead of using 'now' (M3-P1-a)", async ({
+  page,
+}) => {
+  await completeOnboarding(page);
+
+  const twoHoursAgo = new Date(Date.now() - 2 * 60 * 60_000);
+  const local = new Date(twoHoursAgo.getTime() - twoHoursAgo.getTimezoneOffset() * 60_000)
+    .toISOString()
+    .slice(0, 16);
+  const expectedLabel = twoHoursAgo.toLocaleTimeString("es-CO", {
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+
+  await page.goto("/register/sleep");
+  await page.getByRole("button", { name: /Hora de inicio/ }).click();
+  await page.locator('input[type="datetime-local"]').fill(local);
+  await page.getByRole("button", { name: /Empezó una siesta/ }).click();
+  await expect(page.getByText("Sueño registrado")).toBeVisible();
+  await page.getByRole("button", { name: "Listo" }).click();
+
+  await page.goto("/today");
+  await expect(page.getByText(`Desde las ${expectedLabel}`)).toBeVisible();
+});
+
+test("shows recently used categories as shortcuts on the register hub (M3-P1-b)", async ({
+  page,
+}) => {
+  await completeOnboarding(page);
+
+  await page.goto("/register");
+  await expect(page.getByText("Frecuentes")).not.toBeVisible();
+
+  // Entrar a "Pañal" un par de veces cuenta como uso. Desde la segunda
+  // vuelta, "Pañal" ya aparece dos veces (Frecuentes + cuadrícula
+  // completa) — `.first()` evita el strict-mode violation.
+  await page.getByRole("link", { name: "Pañal" }).click();
+  await expect(page).toHaveURL(/\/register\/diaper$/);
+  await page.goto("/register");
+  await page.getByRole("link", { name: "Pañal" }).first().click();
+  await expect(page).toHaveURL(/\/register\/diaper$/);
+
+  await page.goto("/register");
+  await expect(page.getByText("Frecuentes")).toBeVisible();
+  await expect(page.getByText("Todas")).toBeVisible();
+  // "Pañal" ahora aparece dos veces: en Frecuentes y en la cuadrícula completa.
+  await expect(page.getByRole("link", { name: "Pañal" })).toHaveCount(2);
+});
+
 test("undo removes the just-created record", async ({ page }) => {
   await completeOnboarding(page);
 

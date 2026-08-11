@@ -5,8 +5,17 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { usePrimaryBaby } from "@/features/baby/use-primary-baby";
 import { listVaccinationsForBaby } from "@/db/repositories/vaccination-repository";
 import { HealthSectionHeader } from "@/features/health/health-section-header";
+import { AreaGuard } from "@/features/permissions/area-guard";
 
 export default function VaccinesPage() {
+  return (
+    <AreaGuard area="health" mode="view">
+      <VaccinesPageContent />
+    </AreaGuard>
+  );
+}
+
+function VaccinesPageContent() {
   const baby = usePrimaryBaby();
   const vaccinations = useLiveQuery(
     async () => (baby ? listVaccinationsForBaby(baby.id) : []),

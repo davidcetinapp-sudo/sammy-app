@@ -31,6 +31,7 @@ export function usePrioritizedReminders(
         declaredPriority: r.priority,
         hasMedicalSource: Boolean(r.sourceId),
         type: r.type,
+        pinned: r.pinned,
       })),
     );
   }, [babyId]);

@@ -9,10 +9,19 @@ import {
 } from "@/db/repositories/pumping-repository";
 import { QuickLogHeader } from "@/features/register/quick-log-header";
 import { SavedConfirmation } from "@/features/register/saved-confirmation";
+import { AreaGuard } from "@/features/permissions/area-guard";
 import { cn } from "@/lib/cn";
 import type { PumpingSessionRecord } from "@/db/schema";
 
 export default function RegisterPumpingPage() {
+  return (
+    <AreaGuard area="routine" mode="edit">
+      <RegisterPumpingForm />
+    </AreaGuard>
+  );
+}
+
+function RegisterPumpingForm() {
   const baby = usePrimaryBaby();
   const { session } = useAuth();
   const [side, setSide] = useState<PumpingSessionRecord["side"]>("left");

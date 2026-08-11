@@ -7,9 +7,11 @@
  *          + declaredPriorityWeight + userPinnedWeight
  *          - notificationFatiguePenalty
  *
- * `userPinnedWeight` queda en 0 hasta que exista "fijar manualmente"
- * (M8+) — se documenta explícitamente para no fingir una señal que
- * todavía no existe. `notificationFatiguePenalty` (M7, "evitar
+ * `userPinnedWeight` (M8+): solo el Owner puede fijar manualmente un
+ * recordatorio (`ReminderRecord.pinned`) desde el Centro de
+ * Prioridades — un peso fijo, no acumulable, pensado para subir un
+ * ítem por encima del ruido sin fingir urgencia clínica que no existe.
+ * `notificationFatiguePenalty` (M7, "evitar
  * sobre-notificar" — sección 57): dentro de un mismo lote, el primer
  * pendiente de cada `type` no se penaliza, pero repetir el mismo tipo
  * varias veces sí — evita que 5 recordatorios de "medicación" entierren
@@ -28,6 +30,8 @@ export interface PriorityInput {
   hasMedicalSource: boolean;
   /** Tipo de recordatorio — opcional, solo se usa para el fatigue penalty (sin tipo, nunca se penaliza). */
   type?: string;
+  /** Fijado manualmente por el Owner — ver `USER_PINNED_WEIGHT`. */
+  pinned?: boolean;
 }
 
 export interface PrioritizedItem extends PriorityInput {
@@ -72,7 +76,7 @@ function declaredPriorityWeight(priority: PriorityInput["declaredPriority"]): nu
 }
 
 const MEDICAL_SOURCE_WEIGHT = 3;
-const USER_PINNED_WEIGHT = 0; // TODO(M8+): fijar manualmente desde la UI.
+const USER_PINNED_WEIGHT = 5;
 const FATIGUE_PENALTY_STEP = 2;
 const FATIGUE_PENALTY_CAP = 6;
 
@@ -116,7 +120,7 @@ export function prioritize(
         (item.hasMedicalSource ? MEDICAL_SOURCE_WEIGHT : 0) +
         overdueWeight(item.dueAt, now) +
         declaredPriorityWeight(item.declaredPriority) +
-        USER_PINNED_WEIGHT -
+        (item.pinned ? USER_PINNED_WEIGHT : 0) -
         (fatiguePenalties.get(item.id) ?? 0);
       return { ...item, score, urgencyBucket: bucket };
     })

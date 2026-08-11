@@ -9,6 +9,7 @@ import { usePrimaryBaby } from "@/features/baby/use-primary-baby";
 import { listDocumentsForBaby } from "@/db/repositories/document-repository";
 import { localFileProvider } from "@/lib/storage/local-file-provider";
 import { HealthSectionHeader } from "@/features/health/health-section-header";
+import { AreaGuard } from "@/features/permissions/area-guard";
 import type { DocumentRecord } from "@/db/schema";
 
 const AI_STATUS_LABEL: Record<DocumentRecord["aiStatus"], string> = {
@@ -31,6 +32,14 @@ const TYPE_LABEL: Record<DocumentRecord["type"], string> = {
 };
 
 export default function DocumentsPage() {
+  return (
+    <AreaGuard area="documents" mode="view">
+      <DocumentsPageContent />
+    </AreaGuard>
+  );
+}
+
+function DocumentsPageContent() {
   const baby = usePrimaryBaby();
   const documents = useLiveQuery(
     async () => (baby ? listDocumentsForBaby(baby.id) : []),

@@ -11,12 +11,23 @@ import { localFileProvider } from "@/lib/storage/local-file-provider";
 import { runDocumentExtraction, type ExtractionDraft } from "@/ai/document-extractor";
 import { ExtractionReview } from "@/features/ai/extraction-review";
 import { HealthSectionHeader } from "@/features/health/health-section-header";
+import { AreaGuard } from "@/features/permissions/area-guard";
+import { useAreaAccess } from "@/features/permissions/use-area-access";
 
 export default function DocumentDetailPage() {
+  return (
+    <AreaGuard area="documents" mode="view">
+      <DocumentDetailContent />
+    </AreaGuard>
+  );
+}
+
+function DocumentDetailContent() {
   const params = useParams<{ id: string }>();
   const router = useRouter();
   const baby = usePrimaryBaby();
   const { session } = useAuth();
+  const { canEdit } = useAreaAccess("documents");
 
   const document = useLiveQuery(
     async () => (await getDocumentRecord(params.id)) ?? null,
@@ -118,7 +129,7 @@ export default function DocumentDetailPage() {
         </div>
       ) : null}
 
-      {!draft && !justConfirmed ? (
+      {!draft && !justConfirmed && canEdit ? (
         <button
           type="button"
           onClick={processWithAi}

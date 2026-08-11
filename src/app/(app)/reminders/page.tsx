@@ -2,11 +2,13 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, Check, SlidersHorizontal } from "lucide-react";
+import { ArrowLeft, Check, Pin, SlidersHorizontal } from "lucide-react";
 import { usePrimaryBaby } from "@/features/baby/use-primary-baby";
+import { useCurrentCaregiver } from "@/features/family/use-current-caregiver";
 import { usePrioritizedReminders } from "@/features/priority/use-prioritized-reminders";
 import { UrgencyPill, URGENCY_LABEL } from "@/features/priority/urgency-pill";
 import { updateReminder } from "@/db/repositories/reminder-repository";
+import { cn } from "@/lib/cn";
 import type { UrgencyBucket } from "@/domain/priority/priority-engine";
 
 // Vencidos y Ahora primero — lo más urgente siempre arriba (sección 32 del master doc).
@@ -20,8 +22,11 @@ const BUCKET_ORDER: UrgencyBucket[] = ["overdue", "now", "today", "upcoming"];
  */
 export default function RemindersPage() {
   const baby = usePrimaryBaby();
+  const caregiver = useCurrentCaregiver(baby?.familyId);
+  const canPin = caregiver?.role === "owner";
   const priorities = usePrioritizedReminders(baby?.id);
   const [completingId, setCompletingId] = useState<string | null>(null);
+  const [pinningId, setPinningId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   async function complete(id: string) {
@@ -37,6 +42,20 @@ export default function RemindersPage() {
       console.error("[sammy] failed to complete reminder", e);
     } finally {
       setCompletingId(null);
+    }
+  }
+
+  async function togglePin(id: string, pinned: boolean | undefined) {
+    if (pinningId) return;
+    setPinningId(id);
+    setError(null);
+    try {
+      await updateReminder(id, { pinned: !pinned });
+    } catch (e) {
+      setError("No pudimos fijar el recordatorio en este dispositivo. Intenta de nuevo.");
+      console.error("[sammy] failed to pin reminder", e);
+    } finally {
+      setPinningId(null);
     }
   }
 
@@ -103,6 +122,30 @@ export default function RemindersPage() {
                         <p className="text-amber text-xs">Indicado</p>
                       ) : null}
                     </div>
+                    {canPin ? (
+                      <button
+                        type="button"
+                        onClick={() => togglePin(item.id, item.pinned)}
+                        disabled={pinningId === item.id}
+                        aria-label={
+                          item.pinned
+                            ? `Dejar de fijar ${item.title}`
+                            : `Fijar ${item.title}`
+                        }
+                        aria-pressed={Boolean(item.pinned)}
+                        className={cn(
+                          "flex h-7 w-7 shrink-0 items-center justify-center rounded-full disabled:opacity-50",
+                          item.pinned
+                            ? "text-teal"
+                            : "text-text-secondary/50 hover:text-text-secondary",
+                        )}
+                      >
+                        <Pin
+                          className="h-4 w-4"
+                          fill={item.pinned ? "currentColor" : "none"}
+                        />
+                      </button>
+                    ) : null}
                     <UrgencyPill bucket={item.urgencyBucket} />
                   </li>
                 ))}

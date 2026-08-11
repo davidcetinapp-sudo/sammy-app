@@ -214,6 +214,8 @@ export interface ReminderRecord extends BabyScoped {
   priority: "silent" | "normal" | "important";
   sourceId?: string;
   completedAt?: string;
+  /** Fijado manualmente por el Owner en el Centro de Prioridades — ver `userPinnedWeight` en priority-engine.ts. */
+  pinned?: boolean;
 }
 
 export interface QuestionRecord extends BabyScoped {
@@ -388,6 +390,15 @@ export interface CaregiverRecord extends SyncEnvelope {
   role: CaregiverRole;
   permissions: PermissionMap;
   invitedBy?: string;
+  /**
+   * `InvitationRecord.id` que originó este cuidador — ausente solo
+   * para el Owner fundador (creado al crear la familia, sin
+   * invitación). Requerido por `firebase/firestore.rules` para
+   * validar que un alta por invitación corresponde a una invitación
+   * real, no expirada/usada, con el mismo `role`/`permissions` — ver
+   * M11-P1-c en docs/PROGRESS.md.
+   */
+  sourceInvitationId?: string;
 }
 
 /**

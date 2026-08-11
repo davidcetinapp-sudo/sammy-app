@@ -6,9 +6,18 @@ import { useAuth } from "@/features/auth/auth-context";
 import { createNoteEvent, removeNoteEvent } from "@/db/repositories/note-repository";
 import { QuickLogHeader } from "@/features/register/quick-log-header";
 import { SavedConfirmation } from "@/features/register/saved-confirmation";
+import { AreaGuard } from "@/features/permissions/area-guard";
 import type { NoteEventRecord } from "@/db/schema";
 
 export default function RegisterNotePage() {
+  return (
+    <AreaGuard area="routine" mode="edit">
+      <RegisterNoteForm />
+    </AreaGuard>
+  );
+}
+
+function RegisterNoteForm() {
   const baby = usePrimaryBaby();
   const { session } = useAuth();
   const [text, setText] = useState("");

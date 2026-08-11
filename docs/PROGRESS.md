@@ -16,7 +16,7 @@ real) hasta que el usuario provea lo que le corresponde proveer.
 
 ## En curso
 
-- Ninguna tarea de milestone en curso. Trabajo disponible: Pendientes P1/P2 abajo, o retomar un bloqueo externo en cuanto el usuario provea la credencial/decisión correspondiente.
+- Ninguna tarea en curso. El backlog P1 accionable (sin bloqueo externo) se cerró completo — ver "Backlog P1 post-M12 (cerrado)". Lo que queda en "Pendientes P1" son bloqueos genuinos de credenciales/entorno; retomarlos en cuanto el usuario provea lo correspondiente. Pendientes P2 sigue disponible como siguiente trabajo no bloqueante.
 
 ## Pendientes P0
 
@@ -24,20 +24,16 @@ real) hasta que el usuario provea lo que le corresponde proveer.
 
 ## Pendientes P1
 
-- [ ] M3-P1-a — Timestamps editables / registro retroactivo (backfill) en sueño y alimentación — hoy los formularios solo registran "ahora mismo"
-- [ ] M3-P1-b — Favoritos/uso frecuente en el registro rápido
-- [ ] M4-P1-a — Superficie de UI para `buildDailySummary` (`src/domain/summary/daily-summary.ts`) — el motor existe y está testeado; M10 cubrió el resumen de consulta en PDF, pero no una vista en pantalla del resumen diario — sigue pendiente
-- [ ] M5-P1-a — UI de administración de medicamentos ("Día X de Y", completado/omitido) sobre `medication-administration-repository.ts` (repositorio listo, sin pantalla propia) — ahora que M6 puede crear `TreatmentRecord`s confirmados desde un documento, esta UI tiene más valor; sigue pendiente
-- [ ] M5-P1-b — Hash de archivo en `documents` (campo `hash` existe en el schema, no se calcula todavía)
+Todos los ítems P1 accionables sin bloqueo externo se cerraron en esta
+ronda de backlog (ver "Terminadas" abajo). Quedan solo los bloqueados
+por credenciales/decisiones/entorno que no dependen de código:
+
 - [ ] M6-P1-a — Proveedor Gemini real sin verificar contra la API viva — la plumbing completa (schema JSON, Route Handler, fallback) está lista y compila, pero nunca se ha ejecutado con una `GEMINI_API_KEY` real (bloqueo externo, ver abajo)
 - [ ] M7-P1-a — Push remoto real (VAPID keys + servidor) — hoy M7 solo notifica localmente con la app abierta reciente (ADR-011); no despierta la app completamente cerrada
-- [ ] M7-P1-b — `userPinnedWeight` en `priority-engine.ts` sigue en 0 (fijar manualmente un recordatorio) — ahora que M8 define quién puede hacerlo (Owner), falta la UI
-- [ ] M8-P1-a — `hasPermission()` (`src/domain/permissions/permission-model.ts`) solo se aplica hoy en `/family` (invitar/revocar es Owner-only) — los formularios de registro/salud (M3/M5/M6) todavía no consultan permisos por área; un `viewer`/`caregiver` sin acceso a una sección puede navegar y editarla igual. Enforcement completo por pantalla queda pendiente, documentado explícitamente para no fingir un modelo de permisos más estricto del que existe hoy
 - [ ] M8-P1-b — Invitación multi-dispositivo real (Firestore) — hoy M8 solo soporta "dispositivo compartido" (ADR-012); bloqueado por Firebase, ver "Bloqueos externos"
 - [ ] M9-P1-a — Modelo real de clasificación de llanto — hoy `CryDetectionProvider` solo tiene el mock (permiso de micrófono real, sin análisis de audio); sección 36 exige explícitamente no simular que funciona en producción, así que se deja como experimental hasta que exista un modelo viable
 - [ ] M11-P1-a — **Bug real encontrado por E2E**: navegación dura (recarga completa / URL escrita a mano) a una ruta de la app falla (`net::ERR_FAILED`) mientras el dispositivo está sin red — el precache de Serwist solo cubre assets estáticos; el runtime cache de `defaultCache` (que sí incluye `NetworkFirst` para páginas) no llega a poblarse en las condiciones probadas, probablemente por el tiempo que tarda `clientsClaim` en tomar control de la pestaña. La navegación _dentro_ de la app (clics en `<Link>`, sin recarga) sí funciona offline una vez visitada en la sesión — confirmado por `tests/e2e/offline.spec.ts`. Diagnosticado (ver docs/RISKS.md) pero no corregido — requiere instrumentar el ciclo de vida del SW para confirmar si es timing o falta de config
 - [ ] M11-P1-b — Reglas de Firestore/Storage (`firebase/firestore.rules`, `firebase/storage.rules`) escritas y razonadas pero nunca corridas contra el Firebase Emulator — Java no está disponible en este entorno (bloqueo externo). `tests/security/firestore.rules.test.ts` existe y se salta solo (no falla) sin el emulador; correrlo de verdad en cuanto haya un entorno con Java
-- [ ] M11-P1-c — Gap de reglas documentado en el propio `firestore.rules`: crear un `CaregiverRecord` vía invitación no está validado contra el `InvitationRecord` (requiere agregar `sourceInvitationId` al schema) — hoy solo el bootstrap de Owner es válido desde las reglas; unirse por invitación seguirá bloqueado en Firestore real hasta que se agregue ese campo
 
 ## Pendientes P2
 
@@ -185,6 +181,17 @@ real) hasta que el usuario provea lo que le corresponde proveer.
 - [x] `/settings/privacy`: exportar datos de la familia (JSON descargable) + borrar todos los datos locales (confirmación en dos pasos) — cerraba un requisito explícito de `docs/RELEASE_CHECKLIST.md`/`docs/SECURITY.md` que quedaba pendiente desde M0
 - [x] Tests: 3 integración (`privacy-data.test.ts`) + 2 E2E reales (`privacy.spec.ts`, exportar descarga un archivo real; borrar vuelve a onboarding) en chromium + mobile-safari
 
+## Backlog P1 post-M12 (cerrado)
+
+- [x] M5-P1-b — Hash de archivo (`computeFileHash`, SHA-256 vía `crypto.subtle`) en `src/lib/storage/file-hash.ts`; se calcula al subir un documento y se guarda en `DocumentRecord.hash`. Detecta duplicados exactos (aviso no bloqueante, "Guardar" de nuevo confirma). Tests: 2 unit
+- [x] M7-P1-b — `userPinnedWeight` real (`priority-engine.ts`, peso fijo +5): botón de fijar/desfijar en `/reminders`, visible solo para Owner (`useCurrentCaregiver`). Tests: 1 unit nuevo (11 en total en `priority-engine.test.ts`)
+- [x] M11-P1-c — `CaregiverRecord.sourceInvitationId` agregado al schema y poblado en el flujo de `/join/[id]`; `firebase/firestore.rules` valida la invitación real (`invitationMatches()`: misma familia/rol/permisos, no usada) antes de aceptar un alta vía invitación — ya no queda denegada por completo. Tests: 3 casos nuevos en `tests/security/firestore.rules.test.ts` (aún sin correr contra emulador real, ver M11-P1-b)
+- [x] M3-P1-a — Registro retroactivo (backfill) real: `BackfillTimeField` (`src/features/register/backfill-time-field.tsx`) + conversión ISO↔local (`src/lib/time/local-datetime.ts`), integrado en sueño (inicio y fin) y alimentación (las 3 variantes). Tests: 2 unit + 1 E2E
+- [x] M5-P1-a — UI de administración de medicamentos: `/health/treatments/[id]` con "Día X de Y" (aritmética simple sobre `startedAt`/`durationText`, nunca una decisión clínica — `src/domain/treatments/administration-progress.ts`) y log manual de dosis tomada/omitida sobre `medication-administration-repository.ts`. Cada `MedicationAdministrationRecord` es un log de algo ya ocurrido, nunca un horario generado por SAMMY. Tests: 7 unit + 1 E2E
+- [x] M8-P1-a — Enforcement real de `hasPermission()` fuera de `/family`: `useAreaAccess()` + `<AreaGuard>` (`src/features/permissions/`) aplicado a las 6 pantallas de registro rápido (routine) y las 12 pantallas de Salud (growth/health/documents/treatments) — formularios de creación exigen `edit`, listas/detalle exigen `view`, y acciones inline (avanzar examen, procesar documento con IA, registrar dosis) se ocultan sin `edit`. El área `settings` no tiene todavía una UI de escritura que gatear (no existe edición de perfil de bebé), así que queda sin cambios. Tests: 3 E2E nuevos (`permissions-enforcement.spec.ts`)
+- [x] M4-P1-a — Superficie real de `buildDailySummary()`: `/today/summary`, enlazada desde "Hoy hasta ahora" en `/today`, muestra las tres categorías de procedencia (Registrado/Indicado/Estimado) en una sola pantalla. Tests: 2 E2E
+- [x] M3-P1-b — Favoritos/uso frecuente: `use-recent-categories.ts` cuenta uso por categoría en `localStorage` (preferencia de UI, no entidad sincronizable); `/register` muestra una fila "Frecuentes" con las 3 más usadas arriba de la cuadrícula completa (que nunca desaparece). Tests: 1 E2E
+
 ## Bloqueos externos
 
 - **Firebase**: no existe proyecto Firebase configurado. Se implementan
@@ -224,13 +231,21 @@ real) hasta que el usuario provea lo que le corresponde proveer.
 
 ## Último quality gate
 
-`npm run quality -- --e2e` — PASS — 2026-08-10 (post-M12, todos los
-milestones cerrados): format, lint, typecheck, 160 unit+integration,
-65/70 E2E directos + 3 flaky resueltos en reintento (contención
-preexistente en esta máquina, no una regresión) + 2 skip documentado
-(Web Audio API ausente en el WebKit de Playwright), build con 48
-rutas. Ver "Terminadas" de cada milestone arriba para el detalle
-histórico completo.
+`npm run quality -- --e2e` — PASS — 2026-08-11 (post-backlog P1):
+format, lint, typecheck, 172 unit + 39 integración, 84/86 E2E directos
++ 2 skip documentado (Web Audio API ausente en el WebKit de
+Playwright), build con 49 rutas (`/today/summary` y
+`/health/treatments/[id]` nuevas). Esta corrida encontró y corrigió dos
+bugs reales propios antes de cerrar en verde: (1) el nuevo row
+"Frecuentes" en `/register` (M3-P1-b) duplicaba el link de una
+categoría ya usada, rompiendo selectores `getByRole` sin `.first()` en
+`offline.spec.ts`; (2) una condición de carrera genuina en
+`useAreaAccess` (M8-P1-a) — `useCurrentCaregiver` puede devolver `null`
+transitoriamente antes de recalcular para el `familyId` real, y el
+hook lo trataba como "sin acceso" resuelto en vez de "cargando",
+provocando un parpadeo falso de "Sin acceso" justo tras completar el
+onboarding (visible en mobile-safari). Ver "Backlog P1 post-M12
+(cerrado)" arriba para el detalle completo de qué se implementó.
 
 ---
 

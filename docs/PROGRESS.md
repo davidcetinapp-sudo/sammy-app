@@ -32,11 +32,11 @@ por credenciales/decisiones/entorno que no dependen de código:
 - [ ] M7-P1-a — Push remoto real (VAPID keys + servidor) — hoy M7 solo notifica localmente con la app abierta reciente (ADR-011); no despierta la app completamente cerrada
 - [ ] M8-P1-b — Invitación multi-dispositivo real (Firestore) — hoy M8 solo soporta "dispositivo compartido" (ADR-012); bloqueado por Firebase, ver "Bloqueos externos"
 - [ ] M9-P1-a — Modelo real de clasificación de llanto — hoy `CryDetectionProvider` solo tiene el mock (permiso de micrófono real, sin análisis de audio); sección 36 exige explícitamente no simular que funciona en producción, así que se deja como experimental hasta que exista un modelo viable
-- [ ] M11-P1-a — **Bug real encontrado por E2E**: navegación dura (recarga completa / URL escrita a mano) a una ruta de la app falla (`net::ERR_FAILED`) mientras el dispositivo está sin red — el precache de Serwist solo cubre assets estáticos; el runtime cache de `defaultCache` (que sí incluye `NetworkFirst` para páginas) no llega a poblarse en las condiciones probadas, probablemente por el tiempo que tarda `clientsClaim` en tomar control de la pestaña. La navegación _dentro_ de la app (clics en `<Link>`, sin recarga) sí funciona offline una vez visitada en la sesión — confirmado por `tests/e2e/offline.spec.ts`. Diagnosticado (ver docs/RISKS.md) pero no corregido — requiere instrumentar el ciclo de vida del SW para confirmar si es timing o falta de config
 - [ ] M11-P1-b — Reglas de Firestore/Storage (`firebase/firestore.rules`, `firebase/storage.rules`) escritas y razonadas pero nunca corridas contra el Firebase Emulator — Java no está disponible en este entorno (bloqueo externo). `tests/security/firestore.rules.test.ts` existe y se salta solo (no falla) sin el emulador; correrlo de verdad en cuanto haya un entorno con Java
 
 ## Pendientes P2
 
+- [ ] Gap residual de M11-P1-a (ver "Terminadas"): servir el documento REAL ya cacheado en una recarga offline (en vez de caer al fallback `/offline`, que sí siempre funciona) sigue siendo intermitente en el entorno de pruebas local (Playwright + Chromium en Windows) — causa exacta no identificada pese a instrumentación directa dentro del propio Service Worker. No bloquea nada (el usuario nunca ve un error roto, en el peor caso ve la pantalla de "Sin conexión" en vez del contenido exacto que ya había visitado) pero queda documentado para retomar si aparece una forma de depurar el Service Worker con más profundidad
 - [ ] Mascotas contextuales faltantes (crecimiento, celebración, calma, noche) — no inventar estilo nuevo sin más referencia
 - [ ] `firestoreTransport` real (`src/sync/transport.ts`) — bloqueado por falta de proyecto Firebase, ver "Bloqueos externos"
 
@@ -191,6 +191,7 @@ por credenciales/decisiones/entorno que no dependen de código:
 - [x] M8-P1-a — Enforcement real de `hasPermission()` fuera de `/family`: `useAreaAccess()` + `<AreaGuard>` (`src/features/permissions/`) aplicado a las 6 pantallas de registro rápido (routine) y las 12 pantallas de Salud (growth/health/documents/treatments) — formularios de creación exigen `edit`, listas/detalle exigen `view`, y acciones inline (avanzar examen, procesar documento con IA, registrar dosis) se ocultan sin `edit`. El área `settings` no tiene todavía una UI de escritura que gatear (no existe edición de perfil de bebé), así que queda sin cambios. Tests: 3 E2E nuevos (`permissions-enforcement.spec.ts`)
 - [x] M4-P1-a — Superficie real de `buildDailySummary()`: `/today/summary`, enlazada desde "Hoy hasta ahora" en `/today`, muestra las tres categorías de procedencia (Registrado/Indicado/Estimado) en una sola pantalla. Tests: 2 E2E
 - [x] M3-P1-b — Favoritos/uso frecuente: `use-recent-categories.ts` cuenta uso por categoría en `localStorage` (preferencia de UI, no entidad sincronizable); `/register` muestra una fila "Frecuentes" con las 3 más usadas arriba de la cuadrícula completa (que nunca desaparece). Tests: 1 E2E
+- [x] M11-P1-a — El crash real (`net::ERR_FAILED` en una recarga completa/URL escrita a mano sin red) está corregido. Investigación larga en `src/app/sw.ts` encontró varios bugs reales encadenados: (1) la regla "pages" del `defaultCache` de @serwist/next matchea por un header `Content-Type` que un navegador nunca envía en una navegación real, así que jamás dispara; (2) la cadena NetworkFirst + `fallbacks` de Serwist nunca resolvía `respondWith()` para peticiones `mode: "navigate"` en este entorno (causa exacta dentro de Serwist no identificada, confirmado que el problema es de Serwist y no del entorno con un `Response` armado a mano que sí funcionó de forma confiable); (3) `/offline` nunca estuvo en el manifest de precache — se agrega a mano en `install`; (4) `cache.put()` sin `event.waitUntil()` podía abortarse antes de terminar. Se reemplazó el manejo de navegación por un handler hecho a mano (sin pasar por las `Route`/`Strategy` de Serwist), verificado por E2E: una recarga sin red ya nunca se cae con un error de navegador — siempre muestra una pantalla real de SAMMY. **Gap residual documentado, no fingido como resuelto** (ver Pendientes P2): servir específicamente el documento YA VISITADO (en vez de caer al fallback `/offline`, que sí siempre funciona) sigue siendo intermitente en este entorno de pruebas — confirmado con logging directo dentro del propio Service Worker que la misma clave de caché, verificada como presente desde el contexto de la página segundos antes, a veces no se encuentra dentro del propio manejador `fetch` al recargar sin red; causa exacta no identificada pese a varias rondas de instrumentación. El test E2E correspondiente (`tests/e2e/offline.spec.ts`) se saltea en mobile-safari (ADR-013): `page.reload()` tras `setOffline` con un SW activo produce consistentemente "WebKit encountered an internal error" en el WebKit empaquetado con Playwright — no reproducido en chromium, misma clase de limitación de entorno ya documentada para Web Audio API
 
 ## Bloqueos externos
 
@@ -233,19 +234,29 @@ por credenciales/decisiones/entorno que no dependen de código:
 
 `npm run quality -- --e2e` — PASS — 2026-08-11 (post-backlog P1):
 format, lint, typecheck, 172 unit + 39 integración, 84/86 E2E directos
-+ 2 skip documentado (Web Audio API ausente en el WebKit de
-Playwright), build con 49 rutas (`/today/summary` y
-`/health/treatments/[id]` nuevas). Esta corrida encontró y corrigió dos
-bugs reales propios antes de cerrar en verde: (1) el nuevo row
-"Frecuentes" en `/register` (M3-P1-b) duplicaba el link de una
-categoría ya usada, rompiendo selectores `getByRole` sin `.first()` en
-`offline.spec.ts`; (2) una condición de carrera genuina en
-`useAreaAccess` (M8-P1-a) — `useCurrentCaregiver` puede devolver `null`
-transitoriamente antes de recalcular para el `familyId` real, y el
-hook lo trataba como "sin acceso" resuelto en vez de "cargando",
-provocando un parpadeo falso de "Sin acceso" justo tras completar el
-onboarding (visible en mobile-safari). Ver "Backlog P1 post-M12
-(cerrado)" arriba para el detalle completo de qué se implementó.
+
+- 2 skip documentado (Web Audio API ausente en el WebKit de
+  Playwright), build con 49 rutas (`/today/summary` y
+  `/health/treatments/[id]` nuevas). Esta corrida encontró y corrigió dos
+  bugs reales propios antes de cerrar en verde: (1) el nuevo row
+  "Frecuentes" en `/register` (M3-P1-b) duplicaba el link de una
+  categoría ya usada, rompiendo selectores `getByRole` sin `.first()` en
+  `offline.spec.ts`; (2) una condición de carrera genuina en
+  `useAreaAccess` (M8-P1-a) — `useCurrentCaregiver` puede devolver `null`
+  transitoriamente antes de recalcular para el `familyId` real, y el
+  hook lo trataba como "sin acceso" resuelto en vez de "cargando",
+  provocando un parpadeo falso de "Sin acceso" justo tras completar el
+  onboarding (visible en mobile-safari). Ver "Backlog P1 post-M12
+  (cerrado)" arriba para el detalle completo de qué se implementó.
+
+`npm run quality -- --e2e` — PASS — 2026-08-11 (post M11-P1-a): format,
+lint, typecheck, 172 unit + 39 integración, 85/88 E2E directos + 3
+skip documentado (2 por Web Audio API ausente en el WebKit de
+Playwright, 1 nuevo por el mismo WebKit fallando con "internal error"
+en `page.reload()` tras `setOffline` con SW activo — ADR-013), build
+con 49 rutas. Cierra la investigación larga de M11-P1-a — ver esa
+entrada arriba para el detalle completo del bug, la causa raíz
+encadenada, y el gap residual documentado (no fingido como resuelto).
 
 ---
 

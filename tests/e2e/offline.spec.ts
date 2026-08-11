@@ -93,4 +93,54 @@ test.describe("M11 — Offline real", () => {
     await expect(entries.first()).toBeVisible();
     await expect(entries).toHaveCount(1);
   });
+
+  /**
+   * M11-P1-a (bug real, corregido en parte): antes, una recarga
+   * completa/URL escrita a mano estando sin red producía
+   * `net::ERR_FAILED` — un error crudo del navegador, sin ninguna
+   * pantalla de SAMMY. Investigación larga (ver `src/app/sw.ts` y
+   * docs/RISKS.md para el detalle completo) encontró y corrigió varios
+   * bugs reales en la cadena de caché de Serwist. Lo que SÍ queda
+   * verificado y confiable: la recarga ya no se cae con un error del
+   * navegador — siempre muestra una pantalla real de SAMMY (el
+   * contenido real si el caché de navegación lo tiene, o el fallback
+   * `/offline` si no). GAP CONOCIDO sin cerrar del todo: servir
+   * específicamente el documento YA VISITADO (en vez de caer al
+   * fallback) sigue siendo intermitente en este entorno de pruebas —
+   * este test verifica lo que sí es confiable, no la versión más
+   * estricta.
+   *
+   * Se salta en mobile-safari (ADR-013, ver también calm.spec.ts):
+   * `page.reload()` tras `context.setOffline(true)` con un Service
+   * Worker activo produce consistentemente "WebKit encountered an
+   * internal error" en el WebKit empaquetado con Playwright — no es
+   * un bug de SAMMY (el chromium equivalente pasa de forma
+   * confiable), es la misma clase de limitación del entorno de
+   * pruebas ya documentada para Web Audio API.
+   */
+  test("a hard reload while offline never crashes — shows a real SAMMY screen, not a browser error", async ({
+    page,
+    context,
+    browserName,
+  }) => {
+    test.skip(
+      browserName === "webkit",
+      "WebKit de Playwright falla con 'internal error' en reload tras setOffline con SW activo — ADR-013",
+    );
+
+    await completeOnboarding(page);
+    // Navegación real (no un clic en <Link>).
+    await page.goto("/today");
+    await expect(page.getByText("Samuel")).toBeVisible();
+    await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
+
+    await context.setOffline(true);
+    await page.reload();
+
+    // O el contenido real cacheado, o el fallback /offline — nunca un
+    // error de navegador sin manejar.
+    await expect(
+      page.getByText("Samuel").or(page.getByText("Estás sin conexión")),
+    ).toBeVisible();
+  });
 });

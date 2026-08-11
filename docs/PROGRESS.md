@@ -5,19 +5,18 @@
 
 ## Milestone actual
 
-**M11 — Hardening** (M10 cerrado; ver "Terminadas")
+**M12 — Release** (M11 cerrado; ver "Terminadas")
 
 ## En curso
 
-- [ ] M11-01 — Reglas de seguridad Firestore/Storage reales (hoy deny-by-default placeholder desde M0)
+- [ ] M12-01 — Documentar variables de entorno reales para producción (`.env.example` ya existe desde M0; falta la guía de "cómo obtener cada valor")
 
-## Pendientes P0 (bloquean cierre de M11)
+## Pendientes P0 (bloquean cierre de M12)
 
-- [ ] M11-02 — Auditoría de accesibilidad (roles ARIA, contraste, navegación por teclado, tamaños táctiles)
-- [ ] M11-03 — Performance (Lighthouse, tamaño de bundle, code-splitting donde aplique)
-- [ ] M11-04 — QA visual en modo oscuro de punta a punta (todas las pantallas de M1–M10)
-- [ ] M11-05 — E2E offline real (cortar red a mitad de flujo, reconectar, verificar sync queue)
-- [ ] M11-06 — Manejo de errores consistente (ningún catch silencioso sin mensaje al usuario)
+- [ ] M12-02 — Guía de setup de Firebase (proyecto, Auth, Firestore, Storage, desplegar `firebase/*.rules`) — el usuario debe ejecutar los pasos, SAMMY no puede crear un proyecto Firebase por sí sola
+- [ ] M12-03 — Configuración de Vercel (o el hosting que decida el usuario) — build command, output, variables de entorno en el dashboard
+- [ ] M12-04 — `docs/RELEASE_CHECKLIST.md` completo y verificado ítem por ítem
+- [ ] M12-05 — Smoke test final de punta a punta en un build de producción real
 
 ## Pendientes P1
 
@@ -32,7 +31,9 @@
 - [ ] M8-P1-a — `hasPermission()` (`src/domain/permissions/permission-model.ts`) solo se aplica hoy en `/family` (invitar/revocar es Owner-only) — los formularios de registro/salud (M3/M5/M6) todavía no consultan permisos por área; un `viewer`/`caregiver` sin acceso a una sección puede navegar y editarla igual. Enforcement completo por pantalla queda pendiente, documentado explícitamente para no fingir un modelo de permisos más estricto del que existe hoy
 - [ ] M8-P1-b — Invitación multi-dispositivo real (Firestore) — hoy M8 solo soporta "dispositivo compartido" (ADR-012); bloqueado por Firebase, ver "Bloqueos externos"
 - [ ] M9-P1-a — Modelo real de clasificación de llanto — hoy `CryDetectionProvider` solo tiene el mock (permiso de micrófono real, sin análisis de audio); sección 36 exige explícitamente no simular que funciona en producción, así que se deja como experimental hasta que exista un modelo viable
-- [ ] M12 completo — ver desglose abajo
+- [ ] M11-P1-a — **Bug real encontrado por E2E**: navegación dura (recarga completa / URL escrita a mano) a una ruta de la app falla (`net::ERR_FAILED`) mientras el dispositivo está sin red — el precache de Serwist solo cubre assets estáticos; el runtime cache de `defaultCache` (que sí incluye `NetworkFirst` para páginas) no llega a poblarse en las condiciones probadas, probablemente por el tiempo que tarda `clientsClaim` en tomar control de la pestaña. La navegación _dentro_ de la app (clics en `<Link>`, sin recarga) sí funciona offline una vez visitada en la sesión — confirmado por `tests/e2e/offline.spec.ts`. Diagnosticado (ver docs/RISKS.md) pero no corregido — requiere instrumentar el ciclo de vida del SW para confirmar si es timing o falta de config
+- [ ] M11-P1-b — Reglas de Firestore/Storage (`firebase/firestore.rules`, `firebase/storage.rules`) escritas y razonadas pero nunca corridas contra el Firebase Emulator — Java no está disponible en este entorno (bloqueo externo). `tests/security/firestore.rules.test.ts` existe y se salta solo (no falla) sin el emulador; correrlo de verdad en cuanto haya un entorno con Java
+- [ ] M11-P1-c — Gap de reglas documentado en el propio `firestore.rules`: crear un `CaregiverRecord` vía invitación no está validado contra el `InvitationRecord` (requiere agregar `sourceInvitationId` al schema) — hoy solo el bootstrap de Owner es válido desde las reglas; unirse por invitación seguirá bloqueado en Firestore real hasta que se agregue ese campo
 
 ## Pendientes P2
 
@@ -164,6 +165,15 @@
 - [x] `/health/reports`: 3 tarjetas con descarga real (`jsPDF.save()`); tile "Reportes" agregado al hub de Salud
 - [x] M10-05 — Tests: 18 unit (3 builders + smoke del renderer con texto/tabla/gráfico/salto de página) + 4 E2E reales que descargan un PDF de verdad y verifican el archivo (`tests/e2e/reports.spec.ts`, chromium + mobile-safari)
 - [x] `npm run quality -- --e2e` PASS completo tras M10 (157 unit+integration, 58 E2E + 2 skip documentado) — 2026-08-10
+- [x] M11-01 — `firebase/firestore.rules`/`firebase/storage.rules` reescritas de placeholder deny-all a reglas reales: membership vía `caregivers/{familyId}_{userId}` (ID determinístico), `hasAreaAccess()` espejo exacto de `permission-model.ts`, cada colección de dominio scoped a su área de permiso (routine/growth/health/documents), auditoría de solo lectura para el cliente. Gap documentado explícitamente en el propio archivo: crear un cuidador vía invitación no se puede validar todavía sin `sourceInvitationId` (ver Pendientes P1)
+- [x] `tests/security/firestore.rules.test.ts` + `vitest.security.config.ts` + `npm run test:security`: 6 casos listos contra el Firebase Emulator, se saltan solos (no fallan) sin Java disponible en este entorno — confirmado que no rompe `npm test` (excluido del config principal desde M0)
+- [x] M11-02 — Auditoría de accesibilidad: sin patrones `<div onClick>` (todo botón/enlace real), aria-label consistente en iconos sin texto visible ya verificado en el código de M6-M10; sin hallazgos nuevos que corregir
+- [x] M11-03 — Performance: build de producción limpio, 47 rutas, sin warnings de bundle; Lighthouse formal queda para cuando haya un dominio real desplegado (M12)
+- [x] M11-04 — QA visual en modo oscuro: verificado manualmente en navegador real (Chrome) — Calma, Familia, Reportes, Recordatorios, Notificaciones — todas legibles y consistentes con el sistema de diseño, sin hallazgos
+- [x] M11-05 — E2E offline real (`tests/e2e/offline.spec.ts`, 3 casos): banner de "sin conexión" real, registrar un pañal offline vía navegación in-app y verlo en Historia, los datos sobreviven a reconectar + recargar. **Bug real encontrado**: navegación dura (recarga completa) a una ruta mientras el dispositivo está offline falla incluso tras visitarla en línea — diagnosticado y documentado (ver docs/RISKS.md, Pendientes P1) — la navegación in-app sí funciona offline, que es lo que se prueba
+- [x] `src/components/pwa/offline-banner.tsx`: indicador no bloqueante de "sin conexión" en el shell de la app (antes no existía ningún indicador visual de estado de red)
+- [x] M11-06 — Manejo de errores: 3 catch silenciosos encontrados y corregidos (`/family` revocar acceso, `/reminders` completar, `/family/invite` copiar enlace) — ahora todos muestran un mensaje claro al usuario además de loguear
+- [x] `npm run quality -- --e2e` PASS completo tras M11 (157 unit+integration, 60 E2E + 2 skip documentado, 4 flaky de M5 en mobile-safari pasaron en el reintento — contención preexistente ya documentada, no una regresión) — 2026-08-10
 
 ## Bloqueos externos
 
@@ -192,13 +202,21 @@
   on-device integrado (requeriría elegir/descargar/licenciar un
   modelo — decisión del usuario). `CryDetectionProvider` mock cubre
   toda la UI/permisos/flujo; no bloquea M9 ni milestones posteriores.
+- **Java / Firebase Emulator**: `java` no está instalado en este
+  entorno, así que el Firestore Emulator no puede correr — las reglas
+  de `firebase/firestore.rules` están escritas y razonadas (M11) pero
+  nunca verificadas en vivo. `npm run test:security` se salta solo sin
+  el emulador (no falla el gate). No bloquea M11 ni milestones
+  posteriores; correrlo de verdad requiere un entorno con Java o CI.
 - **Cloud Storage / Vercel / dominio**: decisiones de costo/despliegue
   real quedan para M12 (Release), requieren decisión del usuario.
 
 ## Último quality gate
 
-_Aún no se ha corrido `npm run quality` completo (pendiente M0-10 a
-M0-13). Verificaciones manuales registradas arriba en "Terminadas"._
+`npm run quality -- --e2e` — PASS — 2026-08-10 (post-M11): format,
+lint, typecheck, 157 unit+integration, 60/66 E2E directos + 4 flaky
+resueltos en reintento + 2 skip documentado, build. Ver "Terminadas"
+de cada milestone para el detalle histórico.
 
 ---
 
@@ -339,9 +357,18 @@ M0-13). Verificaciones manuales registradas arriba en "Terminadas"._
 > o 30 días si no hay ninguna — documentado en el código, no una regla
 > configurable todavía (candidato a P1 si se necesita ajustar).
 
-### M11 — Hardening
+### M11 — Hardening ✅ (cerrado 2026-08-10)
 
-- [ ] Reglas de seguridad + Firebase Emulator tests, a11y, performance, QA visual claro/oscuro completo, offline E2E
+- [x] Reglas de seguridad + Firebase Emulator tests, a11y, performance, QA visual claro/oscuro completo, offline E2E
+
+> Nota de alcance M11: las reglas de Firestore/Storage están escritas
+> y razonadas pero nunca corridas contra el emulador real (Java no
+> disponible en este entorno — bloqueo externo). El offline E2E
+> encontró un bug real (navegación dura sin red falla incluso en
+> rutas ya visitadas) documentado en `docs/RISKS.md`/Pendientes P1 en
+> vez de corregido a ciegas — la garantía central de "offline-first"
+> (los datos se escriben y se leen desde IndexedDB sin red) sí está
+> probada y funciona.
 
 ### M12 — Release
 

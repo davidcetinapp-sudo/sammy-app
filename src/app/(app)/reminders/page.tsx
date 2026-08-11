@@ -22,13 +22,18 @@ export default function RemindersPage() {
   const baby = usePrimaryBaby();
   const priorities = usePrioritizedReminders(baby?.id);
   const [completingId, setCompletingId] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
   async function complete(id: string) {
     if (completingId) return;
     setCompletingId(id);
+    setError(null);
     try {
       await updateReminder(id, { completedAt: new Date().toISOString() });
     } catch (e) {
+      setError(
+        "No pudimos completar el recordatorio en este dispositivo. Intenta de nuevo.",
+      );
       console.error("[sammy] failed to complete reminder", e);
     } finally {
       setCompletingId(null);
@@ -56,6 +61,8 @@ export default function RemindersPage() {
           <SlidersHorizontal className="h-5 w-5" />
         </Link>
       </header>
+
+      {error ? <p className="text-coral text-sm font-semibold">{error}</p> : null}
 
       {priorities === undefined ? (
         <div className="bg-surface-muted h-40 animate-pulse rounded-lg motion-reduce:animate-none" />

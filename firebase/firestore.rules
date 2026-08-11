@@ -1,18 +1,51 @@
 rules_version = '2';
 
-// SAMMY — Reglas de Firestore.
+// SAMMY — Reglas de Firestore (M11, sección 39/45 del master doc).
 // Principio: deny by default. Un usuario solo accede a datos de una
-// familia donde tiene caregiverMembership activa, y solo a lo que su
-// rol/permiso granular autoriza. Ver docs/SECURITY.md y docs/DATA_MODEL.md.
+// familia donde tiene un CaregiverRecord activo, y solo a lo que su
+// rol/permiso granular autoriza (docs/SECURITY.md, docs/DATA_MODEL.md,
+// src/domain/permissions/permission-model.ts — la MISMA semántica de
+// view/edit vive ahí en TypeScript y aquí en reglas; si una cambia,
+// la otra debe cambiar con ella).
 //
-// ESTADO: placeholder de M0. Estas reglas son intencionalmente
-// restrictivas (deny-all salvo lectura/escritura del propio usuario en
-// `users/{uid}`) hasta que M5/M8/M11 implementen membership real y las
-// pruebas de docs/QA.md contra el Firebase Emulator. No relajar estas
-// reglas sin agregar el test correspondiente en tests/security/.
+// Convención de ID requerida (documentada aquí porque `firestoreTransport`
+// — src/sync/transport.ts — todavía no existe; será su responsabilidad
+// cumplirla al escribir):
+//   - `caregivers/{familyId}_{userId}` — ID determinístico, NO el ULID
+//     local. Permite validar membership con `exists()`/`get()` sin
+//     queries (Firestore rules no soportan "where" arbitrario).
+//
+// GAP CONOCIDO (documentado, no fingido — ver docs/PROGRESS.md M11-P1-a):
+// la creación de un CaregiverRecord vía invitación debería validarse
+// contra el `InvitationRecord` correspondiente (rol/permisos copiados
+// de la invitación, no enviados libremente por el cliente). Eso
+// requiere un campo `sourceInvitationId` en `CaregiverRecord` que hoy
+// no existe en el schema (`src/db/schema.ts`) porque el flujo de
+// invitación (M8) solo corre local-only ("dispositivo compartido",
+// ADR-012) — no hay `firestoreTransport` real todavía que necesite
+// esa validación. Se agrega cuando se implemente la sincronización.
+// Mientras tanto, la creación de cuidadores no-owner queda denegada
+// por completo desde Firestore (ver bloque `caregivers` abajo) — el
+// bootstrap de Owner (creador de la familia) sí es seguro de validar
+// hoy porque usa `families.createdBy`, un campo que el propio
+// servidor ya validó al crear la familia.
+//
+// SIN emulador probado en este entorno (Java no disponible aquí —
+// ver docs/PROGRESS.md "Bloqueos externos"). Reglas escritas y
+// razonadas con cuidado, pero no verificadas contra el Firebase
+// Emulator todavía — `tests/security/firestore.rules.test.ts` queda
+// listo para correr en cuanto haya un entorno con Java.
+//
+// NOTA DE ESTRUCTURA: el lenguaje de reglas de Firestore no soporta
+// "match" dinámico sobre una lista de nombres de colección — cada
+// colección de dominio necesita su propio bloque `match` literal,
+// aunque el cuerpo sea idéntico. Se agrupan con comentarios por área
+// de permiso para que quede claro qué comparten.
 
 service cloud.firestore {
   match /databases/{database}/documents {
+
+    // ---- Helpers ----------------------------------------------------
 
     function isSignedIn() {
       return request.auth != null;
@@ -22,14 +55,220 @@ service cloud.firestore {
       return isSignedIn() && request.auth.uid == userId;
     }
 
-    // Perfil de usuario: solo el propio usuario lo lee/escribe.
+    function membershipPath(familyId) {
+      return /databases/$(database)/documents/caregivers/$(familyId + '_' + request.auth.uid);
+    }
+
+    function isMember(familyId) {
+      return isSignedIn() && exists(membershipPath(familyId));
+    }
+
+    function membership(familyId) {
+      return get(membershipPath(familyId)).data;
+    }
+
+    function isOwner(familyId) {
+      return isMember(familyId) && membership(familyId).role == 'owner';
+    }
+
+    function isFamilyCreator(familyId) {
+      return isSignedIn()
+        && get(/databases/$(database)/documents/families/$(familyId)).data.createdBy == request.auth.uid;
+    }
+
+    // Espejo exacto de hasPermission() en permission-model.ts: owner
+    // siempre puede todo; caregiver/viewer necesitan el área concedida
+    // en su `permissions`, y solo caregiver puede editar (viewer nunca).
+    function hasAreaAccess(familyId, area, mode) {
+      let m = membership(familyId);
+      return m.role == 'owner'
+        || (m.permissions[area] == true && (mode == 'view' || m.role == 'caregiver'));
+    }
+
+    function canView(familyId, area) { return isMember(familyId) && hasAreaAccess(familyId, area, 'view'); }
+    function canEdit(familyId, area) { return isMember(familyId) && hasAreaAccess(familyId, area, 'edit'); }
+
+    // ---- Usuario ------------------------------------------------------
+
     match /users/{userId} {
       allow read, write: if isSelf(userId);
     }
 
-    // Todo lo demás queda bloqueado hasta implementar la validación de
-    // caregiverMembership por familia (M5/M8). No usar
-    // "allow read, write: if true" bajo ninguna circunstancia.
+    // ---- Familia y cuidadores ------------------------------------------
+
+    match /families/{familyId} {
+      allow read: if isMember(familyId);
+      // Cualquier usuario autenticado puede crear una familia (se
+      // vuelve su Owner en el mismo flujo cliente — ver bootstrap
+      // abajo). `createdBy` debe ser el propio uid: es el campo que
+      // luego valida `isFamilyCreator()`.
+      allow create: if isSignedIn() && request.resource.data.createdBy == request.auth.uid;
+      allow update, delete: if isOwner(familyId);
+    }
+
+    match /caregivers/{membershipId} {
+      allow read: if isMember(resource.data.familyId);
+      // Solo un caso legítimo de creación hoy: el creador de la
+      // familia se registra como Owner. Unirse vía invitación queda
+      // DENEGADO hasta que exista `sourceInvitationId` (ver nota GAP
+      // CONOCIDO arriba) — evita que un cliente se auto-asigne un
+      // rol/permiso arbitrario sin invitación real.
+      allow create: if isSignedIn()
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.role == 'owner'
+        && isFamilyCreator(request.resource.data.familyId)
+        && membershipId == request.resource.data.familyId + '_' + request.auth.uid;
+      // Cambiar rol/permisos o revocar acceso: solo el Owner, y nunca
+      // sobre su propio registro (evita que el único Owner se quite a
+      // sí mismo el rol sin dejar reemplazo).
+      allow update, delete: if isOwner(resource.data.familyId) && resource.data.userId != request.auth.uid;
+    }
+
+    match /invitations/{invitationId} {
+      allow read: if isMember(resource.data.familyId);
+      allow create: if isOwner(request.resource.data.familyId);
+      // Marcar como usada: cualquier usuario autenticado que la esté
+      // canjeando (el cliente ya valida unicidad/expiración; el server
+      // solo evita que se reabra una invitación ya usada).
+      allow update: if isSignedIn() && resource.data.usedAt == null;
+      allow delete: if isOwner(resource.data.familyId);
+    }
+
+    // ---- Bebé -----------------------------------------------------------
+
+    match /babies/{babyId} {
+      allow read: if isMember(resource.data.familyId);
+      allow create: if isMember(request.resource.data.familyId);
+      allow update: if canEdit(resource.data.familyId, 'settings');
+      allow delete: if isOwner(resource.data.familyId);
+    }
+
+    // ---- Rutina: sueño, alimentación, pañal, extracción, notas (área "routine") --
+
+    match /sleepSessions/{docId} {
+      allow read: if canView(resource.data.familyId, 'routine');
+      allow create: if canEdit(request.resource.data.familyId, 'routine');
+      allow update, delete: if canEdit(resource.data.familyId, 'routine');
+    }
+    match /feedingSessions/{docId} {
+      allow read: if canView(resource.data.familyId, 'routine');
+      allow create: if canEdit(request.resource.data.familyId, 'routine');
+      allow update, delete: if canEdit(resource.data.familyId, 'routine');
+    }
+    match /diaperEvents/{docId} {
+      allow read: if canView(resource.data.familyId, 'routine');
+      allow create: if canEdit(request.resource.data.familyId, 'routine');
+      allow update, delete: if canEdit(resource.data.familyId, 'routine');
+    }
+    match /pumpingSessions/{docId} {
+      allow read: if canView(resource.data.familyId, 'routine');
+      allow create: if canEdit(request.resource.data.familyId, 'routine');
+      allow update, delete: if canEdit(resource.data.familyId, 'routine');
+    }
+    match /events/{docId} {
+      allow read: if canView(resource.data.familyId, 'routine');
+      allow create: if canEdit(request.resource.data.familyId, 'routine');
+      allow update, delete: if canEdit(resource.data.familyId, 'routine');
+    }
+
+    // ---- Crecimiento (área "growth") ------------------------------------
+
+    match /growthMeasurements/{docId} {
+      allow read: if canView(resource.data.familyId, 'growth');
+      allow create: if canEdit(request.resource.data.familyId, 'growth');
+      allow update, delete: if canEdit(resource.data.familyId, 'growth');
+    }
+
+    // ---- Salud: consultas, indicaciones, tratamientos, exámenes, vacunas,
+    //      síntomas, preguntas (área "health") -----------------------------
+
+    match /consultations/{docId} {
+      allow read: if canView(resource.data.familyId, 'health');
+      allow create: if canEdit(request.resource.data.familyId, 'health');
+      allow update, delete: if canEdit(resource.data.familyId, 'health');
+    }
+    match /medicalInstructions/{docId} {
+      allow read: if canView(resource.data.familyId, 'health');
+      allow create: if canEdit(request.resource.data.familyId, 'health');
+      allow update, delete: if canEdit(resource.data.familyId, 'health');
+    }
+    match /treatments/{docId} {
+      allow read: if canView(resource.data.familyId, 'health');
+      allow create: if canEdit(request.resource.data.familyId, 'health');
+      allow update, delete: if canEdit(resource.data.familyId, 'health');
+    }
+    match /medicationAdministrations/{docId} {
+      allow read: if canView(resource.data.familyId, 'health');
+      allow create: if canEdit(request.resource.data.familyId, 'health');
+      allow update, delete: if canEdit(resource.data.familyId, 'health');
+    }
+    match /exams/{docId} {
+      allow read: if canView(resource.data.familyId, 'health');
+      allow create: if canEdit(request.resource.data.familyId, 'health');
+      allow update, delete: if canEdit(resource.data.familyId, 'health');
+    }
+    match /vaccinations/{docId} {
+      allow read: if canView(resource.data.familyId, 'health');
+      allow create: if canEdit(request.resource.data.familyId, 'health');
+      allow update, delete: if canEdit(resource.data.familyId, 'health');
+    }
+    match /symptomEvents/{docId} {
+      allow read: if canView(resource.data.familyId, 'health');
+      allow create: if canEdit(request.resource.data.familyId, 'health');
+      allow update, delete: if canEdit(resource.data.familyId, 'health');
+    }
+    match /questions/{docId} {
+      allow read: if canView(resource.data.familyId, 'health');
+      allow create: if canEdit(request.resource.data.familyId, 'health');
+      allow update, delete: if canEdit(resource.data.familyId, 'health');
+    }
+
+    // ---- Documentos: más sensible, área propia "documents" ----------------
+
+    match /documents/{docId} {
+      allow read: if canView(resource.data.familyId, 'documents');
+      allow create: if canEdit(request.resource.data.familyId, 'documents');
+      allow update, delete: if canEdit(resource.data.familyId, 'documents');
+    }
+
+    // ---- Tratamientos confirmados por IA, recordatorios, predicciones,
+    //      calma, logros, preferencias de notificación — organizativo,
+    //      cualquier miembro puede ver/editar (sin área granular propia) --
+
+    match /reminders/{docId} {
+      allow read: if isMember(resource.data.familyId);
+      allow create: if isMember(request.resource.data.familyId);
+      allow update, delete: if isMember(resource.data.familyId);
+    }
+    match /predictions/{docId} {
+      allow read: if isMember(resource.data.familyId);
+      allow create: if isMember(request.resource.data.familyId);
+      allow update, delete: if isMember(resource.data.familyId);
+    }
+    match /calmSessions/{docId} {
+      allow read: if isMember(resource.data.familyId);
+      allow create: if isMember(request.resource.data.familyId);
+      allow update, delete: if isMember(resource.data.familyId);
+    }
+    match /achievements/{docId} {
+      allow read: if isMember(resource.data.familyId);
+      allow create: if isMember(request.resource.data.familyId);
+      allow update, delete: if isMember(resource.data.familyId);
+    }
+    match /notificationPreferences/{docId} {
+      allow read: if isMember(resource.data.familyId);
+      allow create: if isMember(request.resource.data.familyId);
+      allow update, delete: if isMember(resource.data.familyId);
+    }
+
+    // ---- Auditoría: solo lectura por miembros, nunca escritura de cliente --
+
+    match /auditEvents/{docId} {
+      allow read: if isMember(resource.data.familyId);
+      allow write: if false; // el cliente nunca escribe auditoría directamente
+    }
+
+    // Cualquier colección no listada explícitamente queda bloqueada.
     match /{document=**} {
       allow read, write: if false;
     }

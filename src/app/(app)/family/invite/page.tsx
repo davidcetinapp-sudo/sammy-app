@@ -73,6 +73,11 @@ export default function InviteCaregiverPage() {
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch (e) {
+      // El enlace ya está visible y seleccionable arriba — el usuario
+      // puede copiarlo a mano, así que esto no bloquea el flujo.
+      setError(
+        "No pudimos copiar automáticamente. Selecciona el enlace de arriba y cópialo.",
+      );
       console.error("[sammy] failed to copy invite link", e);
     }
   }
@@ -96,6 +101,7 @@ export default function InviteCaregiverPage() {
           >
             {copied ? "Copiado ✓" : "Copiar enlace"}
           </button>
+          {error ? <p className="text-coral text-sm font-semibold">{error}</p> : null}
         </div>
         <button
           type="button"

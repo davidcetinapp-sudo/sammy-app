@@ -1,14 +1,44 @@
 rules_version = '2';
 
-// SAMMY — Reglas de Cloud Storage.
-// Aislamiento por familia/bebé: docs/{familyId}/{babyId}/... Deny by
-// default hasta implementar validación real de membership (M5/M8).
-// ESTADO: placeholder de M0. Storage además puede requerir un plan con
-// facturación habilitada — la app funciona sin esto vía
-// LocalFileProvider (docs/SECURITY.md, docs/ARCHITECTURE.md).
+// SAMMY — Reglas de Cloud Storage (M11).
+// Aislamiento por familia/bebé en el path: docs/{familyId}/{babyId}/...
+// Deny by default; la validación de membership se hace contra
+// Firestore (`caregivers/{familyId}_{uid}`, misma convención que
+// firebase/firestore.rules — ver ese archivo para el razonamiento
+// completo). Storage puede requerir un plan con facturación
+// habilitada; mientras tanto la app funciona sin esto vía
+// `LocalFileProvider` (docs/SECURITY.md, docs/ARCHITECTURE.md) — no
+// bloquea el desarrollo.
+//
+// SIN emulador probado en este entorno (Java no disponible aquí — ver
+// docs/PROGRESS.md "Bloqueos externos"), igual que firestore.rules.
 
 service firebase.storage {
   match /b/{bucket}/o {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isMember(familyId) {
+      return isSignedIn()
+        && firestore.exists(/databases/(default)/documents/caregivers/$(familyId + '_' + request.auth.uid));
+    }
+
+    function canEditDocuments(familyId) {
+      let m = firestore.get(/databases/(default)/documents/caregivers/$(familyId + '_' + request.auth.uid)).data;
+      return m.role == 'owner' || (m.permissions.documents == true && m.role == 'caregiver');
+    }
+
+    // docs/{familyId}/{babyId}/{fileName} — documentos médicos subidos
+    // por un DocumentRecord (M5/M6). Más restrictivo que el resto:
+    // requiere acceso de edición al área "documents", no solo membership.
+    match /docs/{familyId}/{babyId}/{fileName} {
+      allow read: if isMember(familyId);
+      allow write: if canEditDocuments(familyId);
+    }
+
+    // Cualquier otro path queda bloqueado.
     match /{allPaths=**} {
       allow read, write: if false;
     }

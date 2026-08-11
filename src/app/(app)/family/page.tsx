@@ -29,6 +29,7 @@ export default function FamilyPage() {
   const { session } = useAuth();
   const me = useCurrentCaregiver(baby?.familyId);
   const [removingId, setRemovingId] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
   const caregivers = useLiveQuery(
     async () => (baby ? listCaregiversForFamily(baby.familyId) : []),
@@ -45,6 +46,7 @@ export default function FamilyPage() {
   async function revoke(caregiver: CaregiverRecord) {
     if (!session || !baby || removingId) return;
     setRemovingId(caregiver.id);
+    setError(null);
     try {
       await removeCaregiver(caregiver.id);
       await logAuditEvent(
@@ -57,6 +59,7 @@ export default function FamilyPage() {
         session.uid,
       );
     } catch (e) {
+      setError("No pudimos revocar el acceso en este dispositivo. Intenta de nuevo.");
       console.error("[sammy] failed to revoke caregiver access", e);
     } finally {
       setRemovingId(null);
@@ -86,6 +89,8 @@ export default function FamilyPage() {
           </Link>
         ) : null}
       </header>
+
+      {error ? <p className="text-coral text-sm font-semibold">{error}</p> : null}
 
       {!baby || caregivers === undefined || me === undefined ? (
         <div className="bg-surface-muted h-32 animate-pulse rounded-lg motion-reduce:animate-none" />

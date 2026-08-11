@@ -66,7 +66,9 @@ acoplar la app a un proveedor externo concreto:
 
 - `src/ai/providers/` — `mock.ts` (desarrollo/tests) y `gemini.ts`
   (producción), detrás de una interfaz común (`types.ts`). Selección
-  vía `AI_PROVIDER` en env.
+  automática en `src/ai/ai-service.ts`: intenta Gemini primero y cae
+  al mock si el servidor responde "no configurado" (ADR-010) — no hay
+  una variable de env que elegir a mano.
 - Almacenamiento de archivos — `FileStorageProvider` con
   `LocalFileProvider` (desarrollo) y `FirebaseStorageProvider`
   (producción, requiere Storage/billing habilitado). Si Storage no

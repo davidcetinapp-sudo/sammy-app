@@ -5,18 +5,22 @@
 
 ## Milestone actual
 
-**M12 — Release** (M11 cerrado; ver "Terminadas")
+**Ninguno — M0 a M12 cerrados.** Los 13 milestones del master doc
+están implementados, probados y documentados. SAMMY es una app
+completa y funcional en modo 100% local; lo que queda pendiente son
+bloqueos externos genuinos (credenciales/decisiones del usuario) y un
+backlog P1/P2 no bloqueante — ver abajo. **No se declara "V1
+completa"**: `docs/RELEASE_CHECKLIST.md` tiene casillas sin marcar a
+propósito (auth real, sync real, reglas verificadas en vivo, Gemini
+real) hasta que el usuario provea lo que le corresponde proveer.
 
 ## En curso
 
-- [ ] M12-01 — Documentar variables de entorno reales para producción (`.env.example` ya existe desde M0; falta la guía de "cómo obtener cada valor")
+- Ninguna tarea de milestone en curso. Trabajo disponible: Pendientes P1/P2 abajo, o retomar un bloqueo externo en cuanto el usuario provea la credencial/decisión correspondiente.
 
-## Pendientes P0 (bloquean cierre de M12)
+## Pendientes P0
 
-- [ ] M12-02 — Guía de setup de Firebase (proyecto, Auth, Firestore, Storage, desplegar `firebase/*.rules`) — el usuario debe ejecutar los pasos, SAMMY no puede crear un proyecto Firebase por sí sola
-- [ ] M12-03 — Configuración de Vercel (o el hosting que decida el usuario) — build command, output, variables de entorno en el dashboard
-- [ ] M12-04 — `docs/RELEASE_CHECKLIST.md` completo y verificado ítem por ítem
-- [ ] M12-05 — Smoke test final de punta a punta en un build de producción real
+- Ninguno. Todos los P0 de M0–M12 están cerrados (ver "Terminadas" de cada milestone abajo).
 
 ## Pendientes P1
 
@@ -174,14 +178,20 @@
 - [x] `src/components/pwa/offline-banner.tsx`: indicador no bloqueante de "sin conexión" en el shell de la app (antes no existía ningún indicador visual de estado de red)
 - [x] M11-06 — Manejo de errores: 3 catch silenciosos encontrados y corregidos (`/family` revocar acceso, `/reminders` completar, `/family/invite` copiar enlace) — ahora todos muestran un mensaje claro al usuario además de loguear
 - [x] `npm run quality -- --e2e` PASS completo tras M11 (157 unit+integration, 60 E2E + 2 skip documentado, 4 flaky de M5 en mobile-safari pasaron en el reintento — contención preexistente ya documentada, no una regresión) — 2026-08-10
+- [x] M12-01 — `.env.example` limpiado: se encontraron y removieron 7 variables declaradas pero nunca leídas por el código (`AI_PROVIDER`, `AI_STORE_INTERACTIONS`, `NEXT_PUBLIC_APP_NAME`, `NEXT_PUBLIC_APP_TAGLINE`, `NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_DEMO_MODE`, `NEXT_PUBLIC_ENABLE_AI_DOCUMENTS`) — la marca/slogan están correctamente hardcodeados (sección 0.12, nunca deben ser configurables) y el resto eran vestigios de M0. Corregidas las menciones a `AI_PROVIDER` en README/docs/comentarios de código que describían un mecanismo de selección manual que nunca existió — el real es automático (ADR-010)
+- [x] M12-02/03 — `docs/DEPLOYMENT.md` nuevo: guía paso a paso de Firebase (Auth/Firestore/Storage/despliegue de reglas), Gemini, hosting (Vercel) y dominio — son acciones del usuario (costo/cuentas reales), Claude Code no las ejecuta
+- [x] M12-04 — `docs/RELEASE_CHECKLIST.md` reescrito con el estado real verificado ítem por ítem (no un esqueleto sin marcar) — varias casillas quedan explícitamente sin marcar con su razón (auth/sync real sin backend, reglas sin verificar contra emulador, Gemini sin verificar en vivo)
+- [x] M12-05 — Smoke test final: `npm run quality -- --e2e` completo tras M12 (160 unit+integration, 65 E2E + 3 flaky resueltos + 2 skip documentado, build con 48 rutas)
+- [x] `/settings/privacy`: exportar datos de la familia (JSON descargable) + borrar todos los datos locales (confirmación en dos pasos) — cerraba un requisito explícito de `docs/RELEASE_CHECKLIST.md`/`docs/SECURITY.md` que quedaba pendiente desde M0
+- [x] Tests: 3 integración (`privacy-data.test.ts`) + 2 E2E reales (`privacy.spec.ts`, exportar descarga un archivo real; borrar vuelve a onboarding) en chromium + mobile-safari
 
 ## Bloqueos externos
 
 - **Firebase**: no existe proyecto Firebase configurado. Se implementan
   adapters + mocks; variables requeridas documentadas en `.env.example`
-  (`NEXT_PUBLIC_FIREBASE_*`, `FIREBASE_ADMIN_*`). El usuario debe crear
-  el proyecto Firebase y proveer las credenciales cuando quiera activar
-  backend real. No bloquea el resto del desarrollo.
+  y `docs/DEPLOYMENT.md` (`NEXT_PUBLIC_FIREBASE_*`, `FIREBASE_ADMIN_*`).
+  El usuario debe crear el proyecto Firebase y proveer las credenciales
+  cuando quiera activar backend real. No bloquea el resto del desarrollo.
 - **Gemini (`GEMINI_API_KEY`)**: no existe API key en este entorno. La
   plumbing completa está lista y compila (`src/app/api/ai/extract-document/route.ts`,
   `src/ai/providers/gemini.ts`) pero nunca se ejecutó contra la API real
@@ -206,17 +216,21 @@
   entorno, así que el Firestore Emulator no puede correr — las reglas
   de `firebase/firestore.rules` están escritas y razonadas (M11) pero
   nunca verificadas en vivo. `npm run test:security` se salta solo sin
-  el emulador (no falla el gate). No bloquea M11 ni milestones
-  posteriores; correrlo de verdad requiere un entorno con Java o CI.
-- **Cloud Storage / Vercel / dominio**: decisiones de costo/despliegue
-  real quedan para M12 (Release), requieren decisión del usuario.
+  el emulador (no falla el gate). Correrlo de verdad requiere un
+  entorno con Java o CI.
+- **Cloud Storage / Vercel / dominio real**: decisiones de costo/cuenta
+  del usuario — guía completa en `docs/DEPLOYMENT.md`, nada de esto
+  bloquea que la app funcione localmente hoy.
 
 ## Último quality gate
 
-`npm run quality -- --e2e` — PASS — 2026-08-10 (post-M11): format,
-lint, typecheck, 157 unit+integration, 60/66 E2E directos + 4 flaky
-resueltos en reintento + 2 skip documentado, build. Ver "Terminadas"
-de cada milestone para el detalle histórico.
+`npm run quality -- --e2e` — PASS — 2026-08-10 (post-M12, todos los
+milestones cerrados): format, lint, typecheck, 160 unit+integration,
+65/70 E2E directos + 3 flaky resueltos en reintento (contención
+preexistente en esta máquina, no una regresión) + 2 skip documentado
+(Web Audio API ausente en el WebKit de Playwright), build con 48
+rutas. Ver "Terminadas" de cada milestone arriba para el detalle
+histórico completo.
 
 ---
 
@@ -370,6 +384,15 @@ de cada milestone para el detalle histórico.
 > (los datos se escriben y se leen desde IndexedDB sin red) sí está
 > probada y funciona.
 
-### M12 — Release
+### M12 — Release ✅ (cerrado 2026-08-10)
 
-- [ ] Documentación de env reales, setup Firebase, config Vercel, `RELEASE_CHECKLIST.md` completo, smoke test final
+- [x] Documentación de env reales (`.env.example` limpiado y preciso), guía de setup Firebase/Vercel (`docs/DEPLOYMENT.md`), `RELEASE_CHECKLIST.md` completo, smoke test final
+
+> Nota de alcance M12: "Release" aquí significa que SAMMY está lista
+> para desplegarse — toda la documentación, configuración y checklist
+> están completas y verificadas. Desplegar de verdad (crear el
+> proyecto Firebase, la cuenta de Vercel, comprar un dominio) son
+> acciones del usuario con costo/cuentas reales que Claude Code no
+> ejecuta por su cuenta (`CLAUDE.md`). `docs/RELEASE_CHECKLIST.md`
+> documenta exactamente qué falta y por qué, sin fingir que "V1" está
+> terminada cuando depende de decisiones externas al código.

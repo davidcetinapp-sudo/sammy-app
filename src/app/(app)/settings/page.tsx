@@ -74,9 +74,10 @@ export default function SettingsPage() {
         title="Notificaciones"
         description="Silenciar por tipo de recordatorio, activar avisos locales del navegador."
       />
-      <SettingsRow
+      <SettingsLinkRow
+        href="/settings/privacy"
         title="Privacidad y datos"
-        description="Exportar, borrar caché local o eliminar la cuenta — disponible en M11."
+        description="Exportar tus datos o borrar todo lo guardado en este dispositivo."
       />
       <SettingsRow
         title="Inteligencia artificial"

@@ -1,8 +1,8 @@
 /**
  * Interfaz de proveedor de IA desacoplada (sección 24 del master
  * doc). La app nunca llama a un proveedor directamente — siempre pasa
- * por `src/ai/ai-service.ts`, que selecciona la implementación según
- * `AI_PROVIDER`.
+ * por `src/ai/ai-service.ts`, que intenta Gemini y cae al mock
+ * automáticamente si no está configurado (ADR-010).
  */
 export interface DocumentExtractionRequest {
   /**

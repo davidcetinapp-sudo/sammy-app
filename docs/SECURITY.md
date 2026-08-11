@@ -23,8 +23,9 @@ Firebase Emulator cuando esté disponible.
 
 Email/password + Google Sign-In (si la config de Firebase lo permite),
 recuperación de contraseña, sesión persistente, cierre de sesión. La
-experiencia demo local (modo desarrollo, `AI_PROVIDER=mock`, sin
-Firebase configurado) no debe bloquearse por falta de credenciales.
+experiencia demo local (modo desarrollo, sin Firebase ni
+`GEMINI_API_KEY` configurados — `ai-service.ts` cae al proveedor mock
+automáticamente, ADR-010) no debe bloquearse por falta de credenciales.
 
 ## Secretos
 

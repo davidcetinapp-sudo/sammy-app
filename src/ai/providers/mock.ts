@@ -2,10 +2,11 @@ import type { AiProvider, DocumentExtractionRequest, ProviderResult } from "./ty
 
 /**
  * Proveedor determinístico para desarrollo y tests (sección 24 del
- * master doc, `AI_PROVIDER=mock`). No llama a ningún servicio externo
- * — interpreta `documentText` con reglas simples para producir una
- * extracción plausible, del mismo shape que devolvería Gemini. Nunca
- * se usa en producción real (docs/AI_SAFETY.md).
+ * master doc). `ai-service.ts` cae aquí automáticamente cuando Gemini
+ * no está configurado (ADR-010) — no hay una variable de env que lo
+ * seleccione a mano. No llama a ningún servicio externo — interpreta
+ * `documentText` con reglas simples para producir una extracción
+ * plausible, del mismo shape que devolvería Gemini.
  */
 export const mockAiProvider: AiProvider = {
   id: "mock",

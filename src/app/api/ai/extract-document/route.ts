@@ -12,7 +12,7 @@ import { DOCUMENT_EXTRACTOR_SYSTEM_PROMPT } from "@/ai/prompts/document-extracto
  * Si la key no está configurada no rompe el desarrollo local — este es
  * un bloqueo de credencial externo (ver docs/PROGRESS.md), no un bug:
  * devolvemos un error tipado que el cliente traduce a "proveedor no
- * configurado" y la app sigue funcionando con `AI_PROVIDER=mock`.
+ * configurado" y `ai-service.ts` cae automáticamente al mock (ADR-010).
  */
 
 const JSON_RESPONSE_SCHEMA = {
@@ -151,8 +151,7 @@ export async function POST(request: Request) {
     return NextResponse.json(
       {
         error: "not_configured",
-        message:
-          "GEMINI_API_KEY no está configurada en este entorno. Usa AI_PROVIDER=mock mientras tanto.",
+        message: "GEMINI_API_KEY no está configurada en este entorno.",
       },
       { status: 503 },
     );

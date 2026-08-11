@@ -330,3 +330,35 @@ soporta, y prueba el camino de error de forma determinística
 forzando la ausencia de `AudioContext` vía `page.addInitScript` en
 cualquier navegador — así el fallback se prueba de verdad sin
 depender de que un runner específico carezca de audio por casualidad.
+
+## ADR-014 — jsPDF client-side para los reportes, un solo renderer genérico
+
+Fecha: 2026-08-10
+Estado: Aceptada
+Contexto: sección 39/M10 del master doc pide 3 reportes en PDF
+(consulta, crecimiento, seguimiento) con la leyenda Registrado/
+Indicado/Estimado. SAMMY es offline-first — un reporte generado en un
+servidor requeriría subir datos médicos a un backend que no existe
+(bloqueo de Firebase) y rompería "todo se genera en este dispositivo".
+Decisión: `jspdf` (MIT, sin dependencias de servidor) genera el PDF
+enteramente en el cliente. En vez de 3 módulos de renderizado
+duplicados, `src/domain/reports/*` produce un modelo de documento
+genérico y puro (`ReportDocument` — secciones de texto/tabla/gráfico,
+cada bloque de texto opcionalmente marcado con `provenance`) y
+`src/lib/pdf/render-report.ts` es el único renderer, acoplado a jsPDF
+a propósito para que el resto del código no lo esté. El gráfico de
+peso se dibuja a mano con primitivas de jsPDF (`line`/`circle`), sin
+canvas ni librería de gráficos adicional — 2 puntos como mínimo, nunca
+interpola un valor faltante.
+Alternativas: (a) generar el PDF en un endpoint server-side (como el
+extractor de IA de M6) — descartado porque no hay razón para mandar
+datos médicos a un servidor cuando todo el cálculo ya ocurre en el
+cliente; (b) una librería de PDF con motor de layout más rico
+(react-pdf, pdfmake) — más peso de bundle para 3 reportes de una
+página each, jsPDF es suficiente y ya ampliamente usado en producción.
+Consecuencias: agregar un cuarto tipo de reporte es escribir un nuevo
+`build*ReportContent()` puro (testeable sin jsPDF, ver
+`tests/unit/consultation-report.test.ts` como plantilla) — el renderer
+no cambia. Confirmado que jsPDF funciona igual en Chromium y en el
+WebKit de Playwright (a diferencia de Web Audio, ADR-013) vía
+`tests/e2e/reports.spec.ts`, que descarga un PDF real en ambos.

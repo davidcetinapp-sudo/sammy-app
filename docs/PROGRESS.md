@@ -5,24 +5,25 @@
 
 ## Milestone actual
 
-**M10 — Reportes** (M9 cerrado; ver "Terminadas")
+**M11 — Hardening** (M10 cerrado; ver "Terminadas")
 
 ## En curso
 
-- [ ] M10-01 — Motor de reporte de consulta en PDF (reutiliza `summary-engine.ts` de M6)
+- [ ] M11-01 — Reglas de seguridad Firestore/Storage reales (hoy deny-by-default placeholder desde M0)
 
-## Pendientes P0 (bloquean cierre de M10)
+## Pendientes P0 (bloquean cierre de M11)
 
-- [ ] M10-02 — Reporte de crecimiento en PDF (curva + tabla de mediciones)
-- [ ] M10-03 — Reporte de seguimiento (instrucciones/tratamientos/exámenes pendientes vs. completados)
-- [ ] M10-04 — Leyenda Registrado/Indicado/Estimado visible en cada PDF (sección 3 del master doc, no solo en pantalla)
-- [ ] M10-05 — Tests + E2E de generación y descarga de cada reporte
+- [ ] M11-02 — Auditoría de accesibilidad (roles ARIA, contraste, navegación por teclado, tamaños táctiles)
+- [ ] M11-03 — Performance (Lighthouse, tamaño de bundle, code-splitting donde aplique)
+- [ ] M11-04 — QA visual en modo oscuro de punta a punta (todas las pantallas de M1–M10)
+- [ ] M11-05 — E2E offline real (cortar red a mitad de flujo, reconectar, verificar sync queue)
+- [ ] M11-06 — Manejo de errores consistente (ningún catch silencioso sin mensaje al usuario)
 
 ## Pendientes P1
 
 - [ ] M3-P1-a — Timestamps editables / registro retroactivo (backfill) en sueño y alimentación — hoy los formularios solo registran "ahora mismo"
 - [ ] M3-P1-b — Favoritos/uso frecuente en el registro rápido
-- [ ] M4-P1-a — Superficie de UI para `buildDailySummary` (`src/domain/summary/daily-summary.ts`) — el motor existe y está testeado; se resuelve junto con M10 (Reportes) para no duplicar UI con el resumen de consulta de M6
+- [ ] M4-P1-a — Superficie de UI para `buildDailySummary` (`src/domain/summary/daily-summary.ts`) — el motor existe y está testeado; M10 cubrió el resumen de consulta en PDF, pero no una vista en pantalla del resumen diario — sigue pendiente
 - [ ] M5-P1-a — UI de administración de medicamentos ("Día X de Y", completado/omitido) sobre `medication-administration-repository.ts` (repositorio listo, sin pantalla propia) — ahora que M6 puede crear `TreatmentRecord`s confirmados desde un documento, esta UI tiene más valor; sigue pendiente
 - [ ] M5-P1-b — Hash de archivo en `documents` (campo `hash` existe en el schema, no se calcula todavía)
 - [ ] M6-P1-a — Proveedor Gemini real sin verificar contra la API viva — la plumbing completa (schema JSON, Route Handler, fallback) está lista y compila, pero nunca se ha ejecutado con una `GEMINI_API_KEY` real (bloqueo externo, ver abajo)
@@ -31,8 +32,7 @@
 - [ ] M8-P1-a — `hasPermission()` (`src/domain/permissions/permission-model.ts`) solo se aplica hoy en `/family` (invitar/revocar es Owner-only) — los formularios de registro/salud (M3/M5/M6) todavía no consultan permisos por área; un `viewer`/`caregiver` sin acceso a una sección puede navegar y editarla igual. Enforcement completo por pantalla queda pendiente, documentado explícitamente para no fingir un modelo de permisos más estricto del que existe hoy
 - [ ] M8-P1-b — Invitación multi-dispositivo real (Firestore) — hoy M8 solo soporta "dispositivo compartido" (ADR-012); bloqueado por Firebase, ver "Bloqueos externos"
 - [ ] M9-P1-a — Modelo real de clasificación de llanto — hoy `CryDetectionProvider` solo tiene el mock (permiso de micrófono real, sin análisis de audio); sección 36 exige explícitamente no simular que funciona en producción, así que se deja como experimental hasta que exista un modelo viable
-- [ ] M11 completo — ver desglose abajo
-- [ ] M10 completo — ver desglose abajo
+- [ ] M12 completo — ver desglose abajo
 
 ## Pendientes P2
 
@@ -158,6 +158,12 @@
 - [x] M9-05 — Tests: 8 unit/integración (`favorite-ranking.test.ts`, `calm-repository.test.ts`, `cry-detection-mock-provider.test.ts`) + 6 E2E reales (`tests/e2e/calm.spec.ts`: reproducir con timer, favorito por feedback repetido, degradación sin Web Audio forzada de forma determinística, detector de llanto deshabilitado sin flag) — 2 tests se saltan (`test.skip`, no fallan) en mobile-safari por la limitación de entorno ya documentada
 - [x] `/today`: tarjeta "Calma" (icono, no mascota inventada — sección 0.12/74 del master doc, ADR-006) enlaza a `/calm`
 - [x] `npm run quality -- --e2e` PASS completo tras M9 (139 unit+integration, 46 E2E ejecutados + 2 skip documentado) — 2026-08-10
+- [x] M10-01/02/03 — `src/domain/reports/*`: modelo `ReportDocument` genérico (texto/tabla/gráfico, `provenance` opcional) + 3 builders puros (`consultation-report.ts` reutiliza `summary-engine.ts` de M6 sin recalcular nada, `growth-report.ts`, `followup-report.ts`)
+- [x] `src/lib/pdf/render-report.ts` (ADR-014): único renderer jsPDF para los 3 reportes — 100% client-side, nunca sube datos médicos a un servidor
+- [x] M10-04 — Leyenda Registrado/Indicado/Estimado dibujada en el PDF (no solo en pantalla) cuando el reporte la necesita; el reporte de crecimiento la omite honestamente porque solo contiene datos registrados
+- [x] `/health/reports`: 3 tarjetas con descarga real (`jsPDF.save()`); tile "Reportes" agregado al hub de Salud
+- [x] M10-05 — Tests: 18 unit (3 builders + smoke del renderer con texto/tabla/gráfico/salto de página) + 4 E2E reales que descargan un PDF de verdad y verifican el archivo (`tests/e2e/reports.spec.ts`, chromium + mobile-safari)
+- [x] `npm run quality -- --e2e` PASS completo tras M10 (157 unit+integration, 58 E2E + 2 skip documentado) — 2026-08-10
 
 ## Bloqueos externos
 
@@ -322,9 +328,16 @@ M0-13). Verificaciones manuales registradas arriba en "Terminadas"._
 > toda la UI/permisos/consentimiento/indicador está lista para
 > conectar un modelo real cuando el usuario decida cuál usar.
 
-### M10 — Reportes
+### M10 — Reportes ✅ (cerrado 2026-08-10)
 
-- [ ] PDF de resumen de consulta/crecimiento/seguimiento con leyenda Registrado/Indicado/Estimado
+- [x] PDF de resumen de consulta/crecimiento/seguimiento con leyenda Registrado/Indicado/Estimado
+
+> Nota de alcance M10: los 3 reportes se generan 100% en el
+> dispositivo con jsPDF (ADR-014), reutilizando motores ya existentes
+> (`summary-engine.ts` de M6) en vez de recalcular nada. El reporte de
+> consulta usa la última consulta completada como inicio del periodo,
+> o 30 días si no hay ninguna — documentado en el código, no una regla
+> configurable todavía (candidato a P1 si se necesita ajustar).
 
 ### M11 — Hardening
 

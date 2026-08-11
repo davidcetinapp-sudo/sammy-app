@@ -10,6 +10,7 @@ import {
   Ruler,
   FolderOpen,
   MessageCircleQuestion,
+  FileDown,
 } from "lucide-react";
 import { usePrimaryBaby } from "@/features/baby/use-primary-baby";
 import { listExamsForBaby } from "@/db/repositories/exam-repository";
@@ -23,6 +24,7 @@ const EXPLORE_ITEMS = [
   { href: "/health/vaccines", label: "Vacunas", icon: Syringe },
   { href: "/health/growth", label: "Crecimiento", icon: Ruler },
   { href: "/health/documents", label: "Documentos", icon: FolderOpen },
+  { href: "/health/reports", label: "Reportes", icon: FileDown },
 ] as const;
 
 /** Health hub (sección 18 del master doc). */

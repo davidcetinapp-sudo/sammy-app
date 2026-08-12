@@ -50,7 +50,7 @@ usa **"Samuel"**.
 | `--sammy-amber`  | `#FFC247` | alerta suave, "Indicado", recordatorios |
 | `--sammy-purple` | `#8E7BE6` | sueño, "Estimado"                       |
 | `--sammy-blue`   | `#509CEC` | alimentación, información               |
-| `--sammy-green`  | `#7CC56B` | salud, éxito                            |
+| `--sammy-green`  | `#7CC568` | salud, éxito                            |
 | `--sammy-coral`  | `#FF707D` | síntomas, alertas                       |
 | `--sammy-cream`  | `#FFF2E0` | fondo cálido / acento suave             |
 

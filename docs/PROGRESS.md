@@ -293,6 +293,11 @@ Todo lo siguiente se verificó EN VIVO, no solo "compila":
 
   Ver ADR-016 en `docs/DECISIONS.md` para el detalle completo de la decisión, incluidas todas las alternativas descartadas.
 
+- [x] **Auditoría de fidelidad visual contra `Notas/2.`/`3.`/`1. Referencia visual/`** — el usuario señaló que las referencias visuales completas nunca se revisaron a fondo contra la app real. Encontrado al comparar en detalle:
+  - **6 mascotas oficiales que existen en la referencia y nunca se extrajeron**: Pañal, Extracción, Síntoma/Temperatura, Medicamento, Examen, Documento (la lámina "MASCOTAS OFICIALES DE SAMMY" tiene 15, solo 8 estaban extraídas). Extraídas ahora a `public/mascots/sammy-{diaper,pumping,symptom,medication,exam,document}.png`, mismo método de recorte preciso ya usado (`Notas/1. Referencia visual/Referencia visual (1).png`).
+  - **`src/features/register/register-hub.tsx` usaba íconos de línea genéricos donde `Notas/2.`/`3.` muestran una mascota por categoría** — corregido: 11 de las 12 categorías ahora usan su mascota real (`RegisterCategory.mascot`); "Vacuna" se queda con ícono de línea a propósito, no hay mascota dedicada en la referencia. `ADR-006` (bottom nav) se revisó explícitamente y se dejó como está — sus 5 destinos siguen sin mapear a ninguna de las 15 mascotas, la razón original sigue siendo válida ahí.
+  - **Bug de transcripción de color**: el verde oficial es `#7CC568` (confirmado contra la lámina de paleta); el código tenía `#7cc56b` — corregido en `globals.css`/`docs/DESIGN_SYSTEM.md`.
+
 - [x] **Aislamiento del E2E** — con `.env.local` real presente,
       `next build && next start` (lo que usa el E2E) heredaba Firebase Y
       Gemini reales, rompiendo el determinismo de la suite entera

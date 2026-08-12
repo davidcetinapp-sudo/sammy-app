@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { X } from "lucide-react";
 import {
   REGISTER_CATEGORIES,
@@ -80,11 +81,23 @@ function CategoryTile({ category }: { category: RegisterCategory }) {
       onClick={() => recordCategoryUsage(category.slug)}
       className="border-border bg-surface flex flex-col items-center gap-2 rounded-lg border p-3 text-center transition-transform active:scale-95"
     >
-      <span
-        className={`flex h-11 w-11 items-center justify-center rounded-full ${ACCENT_CLASSES[category.accent]}`}
-      >
-        <category.icon className="h-5 w-5" />
-      </span>
+      {category.mascot ? (
+        <span className="bg-surface-muted flex h-14 w-14 items-center justify-center overflow-hidden rounded-full">
+          <Image
+            src={category.mascot}
+            alt=""
+            width={56}
+            height={56}
+            className="h-full w-full object-cover"
+          />
+        </span>
+      ) : (
+        <span
+          className={`flex h-11 w-11 items-center justify-center rounded-full ${ACCENT_CLASSES[category.accent]}`}
+        >
+          <category.icon className="h-5 w-5" />
+        </span>
+      )}
       <span className="text-text-primary text-xs font-semibold">{category.label}</span>
     </Link>
   );

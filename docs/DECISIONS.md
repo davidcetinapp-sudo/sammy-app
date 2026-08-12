@@ -110,6 +110,17 @@ dinosaurio. Si el usuario provee mascotas dedicadas para nav en el
 futuro, reemplazar `src/components/nav/bottom-nav.tsx` sin cambiar su
 API pública.
 
+**Revisitada (2026-08-12)**: el usuario proveyó después 22 láminas de
+referencia adicionales (`Notas/1. Referencia visual/`) con 15 mascotas
+oficiales — 11 de las 12 categorías de Registrar sí tienen mascota
+temática 1:1 ahora (antes solo 4 existían). Se aplicó esa mascota real
+en `src/features/register/register-hub.tsx` (reemplaza el ícono de
+línea genérico por categoría), que es donde la referencia visual
+(`Notas/2.`/`3.`) realmente la pide. La nav inferior sigue en línea:
+sus 5 destinos (Hoy/Historia/+/Salud/Perfil) siguen sin mapear 1:1 a
+ninguna de las 15 mascotas — la razón original de ADR-006 sigue
+vigente ahí específicamente, no se revirtió sin motivo.
+
 ## ADR-007 — Fábrica genérica de repositorios en vez de 20 módulos duplicados
 
 Fecha: 2026-08-10

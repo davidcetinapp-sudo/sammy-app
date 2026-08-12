@@ -293,6 +293,19 @@ service cloud.firestore {
       allow write: if false; // el cliente nunca escribe auditoría directamente
     }
 
+    // ---- Suscripciones push (M7-P1-a): solo el Admin SDK las toca ------
+
+    match /pushSubscriptions/{docId} {
+      // Nunca por el cliente directo — `src/app/api/push/subscribe` y
+      // `src/app/api/push/notify` (Admin SDK, que ignora estas reglas)
+      // son el único camino de lectura/escritura. Explícito a propósito
+      // (el catch-all de abajo ya lo cubriría) porque una suscripción
+      // push es infraestructura por-dispositivo, no un dato de dominio
+      // que el cliente deba poder leer/listar directamente — evita
+      // exponer endpoints/claves de otros dispositivos por accidente.
+      allow read, write: if false;
+    }
+
     // Cualquier colección no listada explícitamente queda bloqueada.
     match /{document=**} {
       allow read, write: if false;

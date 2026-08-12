@@ -16,7 +16,11 @@ vi.mock("firebase/firestore", () => ({
 }));
 
 const firestoreStub = {};
-let currentUser: { uid: string } | null = { uid: "user_1" };
+const getIdTokenMock = vi.fn().mockResolvedValue("id-token");
+let currentUser: { uid: string; getIdToken: typeof getIdTokenMock } | null = {
+  uid: "user_1",
+  getIdToken: getIdTokenMock,
+};
 
 vi.mock("@/lib/firebase/client", () => ({
   getFirestoreOrNull: () => firestoreStub,
@@ -36,9 +40,14 @@ vi.mock("@/lib/firebase/config", () => ({
  * create-repository.ts).
  */
 describe("firestoreTransport", () => {
+  const fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 200 }));
+
   beforeEach(async () => {
     vi.clearAllMocks();
-    currentUser = { uid: "user_1" };
+    currentUser = { uid: "user_1", getIdToken: getIdTokenMock };
+    getIdTokenMock.mockResolvedValue("id-token");
+    fetchMock.mockResolvedValue(new Response(null, { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
     await Promise.all(getDb().tables.map((t) => t.clear()));
   });
 
@@ -261,5 +270,91 @@ describe("firestoreTransport", () => {
       error: "client_read_only_by_design",
     });
     expect(setDocMock).not.toHaveBeenCalled();
+  });
+
+  // M7-P1-a (ADR-015): un ReminderRecord sincronizado dispara un
+  // aviso best-effort a los demás cuidadores vía /api/push/notify.
+  describe("push remoto real (M7-P1-a)", () => {
+    async function makeReminderEntry(
+      operation: SyncQueueEntry["operation"] = "create",
+    ): Promise<SyncQueueEntry> {
+      const { createReminder } = await import("@/db/repositories/reminder-repository");
+      const family = await createFamily("Familia Test", "user_1");
+      const reminder = await createReminder(
+        {
+          familyId: family.id,
+          babyId: "baby_1",
+          type: "vaccine",
+          title: "Vacuna DPT",
+          dueAt: new Date().toISOString(),
+          priority: "normal",
+        },
+        "user_1",
+      );
+      return {
+        id: "q9",
+        entityTable: "reminders",
+        entityId: reminder.id,
+        operation,
+        payload: reminder,
+        enqueuedAt: new Date().toISOString(),
+        attempts: 0,
+        status: "pending",
+      };
+    }
+
+    it("notifies the family after a successful create", async () => {
+      const { firestoreTransport } = await import("@/sync/transport");
+      const entry = await makeReminderEntry("create");
+
+      const result = await firestoreTransport.push(entry);
+
+      expect(result).toEqual({ ok: true });
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      const [url, init] = fetchMock.mock.calls[0]!;
+      expect(url).toBe("/api/push/notify");
+      expect((init as RequestInit).headers).toMatchObject({
+        Authorization: "Bearer id-token",
+      });
+      const body = JSON.parse((init as RequestInit).body as string) as { title: string };
+      expect(body.title).toBe("SAMMY — Nuevo recordatorio");
+    });
+
+    it("does not notify for a delete operation", async () => {
+      const { firestoreTransport } = await import("@/sync/transport");
+      const entry = await makeReminderEntry("delete");
+
+      await firestoreTransport.push(entry);
+
+      expect(fetchMock).not.toHaveBeenCalled();
+    });
+
+    it("does not notify for tables other than reminders", async () => {
+      const { firestoreTransport } = await import("@/sync/transport");
+      const family = await createFamily("Familia Test", "user_1");
+
+      await firestoreTransport.push({
+        id: "q10",
+        entityTable: "families",
+        entityId: family.id,
+        operation: "create",
+        payload: family,
+        enqueuedAt: new Date().toISOString(),
+        attempts: 0,
+        status: "pending",
+      });
+
+      expect(fetchMock).not.toHaveBeenCalled();
+    });
+
+    it("a failed notify call never fails the push() result — best-effort only", async () => {
+      fetchMock.mockRejectedValueOnce(new Error("network down"));
+      const { firestoreTransport } = await import("@/sync/transport");
+      const entry = await makeReminderEntry("create");
+
+      const result = await firestoreTransport.push(entry);
+
+      expect(result).toEqual({ ok: true });
+    });
   });
 });

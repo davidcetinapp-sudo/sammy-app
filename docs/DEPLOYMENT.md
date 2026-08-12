@@ -22,20 +22,29 @@ contra un proyecto real — un signup + onboarding de prueba real dejó
 `families`/`babies`/`caregivers` de verdad en Firestore, y una
 lectura/escritura sin autenticar fue correctamente rechazada.
 
-**⚠️ Redeploy pendiente de reglas**: al construir `pull-sync.ts` se
-encontró que `invitations` bloqueaba su propio caso de uso (unirse a
-una familia desde un dispositivo nuevo, que por definición todavía no
-es miembro). `firebase/firestore.rules` ya tiene la corrección en este
-repo, pero el proyecto real sigue sirviendo la versión anterior hasta
-correr el mismo comando de antes:
+**⚠️ Redeploy pendiente de reglas**: `firebase/firestore.rules` tiene
+dos cambios locales sin desplegar todavía al proyecto real — mismo
+comando de antes para los dos:
 
 ```bash
 npx firebase deploy --only firestore:rules
 ```
 
-Sin este paso, unirse desde un dispositivo genuinamente distinto al
-que creó la invitación seguirá fallando — todo lo demás (sync de
-datos entre dispositivos que ya comparten familia) no depende de esto.
+1. Al construir `pull-sync.ts` se encontró que `invitations`
+   bloqueaba su propio caso de uso (unirse a una familia desde un
+   dispositivo nuevo, que por definición todavía no es miembro) —
+   corregido separando `allow get`/`allow list`. Sin el redeploy,
+   unirse desde un dispositivo genuinamente distinto al que creó la
+   invitación seguirá fallando.
+2. Al construir el push remoto real (M7-P1-a) se agregó
+   `pushSubscriptions` con `allow read, write: if false` explícito —
+   nunca la toca el cliente directo, solo el Admin SDK vía
+   `/api/push/*` (que ignora las reglas), así que este cambio es
+   defensa en profundidad, no algo que bloquee nada mientras no se
+   despliegue.
+
+Todo lo demás (sync de datos entre dispositivos que ya comparten
+familia, push remoto reactivo) no depende de este redeploy.
 
 Lo único que queda pendiente además de este redeploy es **Storage**
 (paso 4, más abajo) — opcional, requiere plan de pago.
@@ -109,15 +118,34 @@ más arriba.
    para cuentas nuevas; `gemini-flash-latest` sí funciona y es más
    resistente a que Google retire un modelo específico.
 
-## 2.1 Push remoto (VAPID) — claves listas, servidor pendiente
+## 2.1 Push remoto (VAPID) — implementado (M7-P1-a, ADR-015)
 
-`npx web-push generate-vapid-keys` genera `VAPID_PUBLIC_KEY`/
-`VAPID_PRIVATE_KEY` sin necesidad de cuenta — solo un cálculo local.
-Agregarlas a `.env.local` **no activa push remoto por sí solo**: M7
-hoy solo notifica localmente con la app abierta recientemente
-(ADR-011). Falta implementar el endpoint servidor que efectivamente
-envíe la notificación usando esas claves (M7-P1-a) — trabajo de
-código, no una credencial adicional.
+`npx web-push generate-vapid-keys` genera el par sin necesidad de
+cuenta — solo un cálculo local. Ya generado y en `.env.local`:
+
+```
+NEXT_PUBLIC_VAPID_PUBLIC_KEY=
+VAPID_PRIVATE_KEY=
+VAPID_SUBJECT=mailto:tu-correo@ejemplo.com
+```
+
+`NEXT_PUBLIC_VAPID_PUBLIC_KEY` es pública a propósito (viaja en cada
+suscripción del navegador) — `VAPID_PRIVATE_KEY` nunca debe marcarse
+como variable pública en el hosting.
+
+**Alcance real, no fingido como más de lo que es**: el servidor
+(`/api/push/subscribe`, `/api/push/notify`, `src/lib/push/web-push-client.ts`)
+ya existe y funciona — cuando un cuidador registra/actualiza un
+recordatorio, los DEMÁS cuidadores de la familia reciben una
+notificación push real, aunque tengan la app cerrada. Lo que sigue sin
+existir es el caso proactivo: un recordatorio que se vuelve "ahora"
+por el simple paso del tiempo, sin que nadie sincronice nada nuevo, no
+genera push remoto — eso requeriría un disparador programado (Vercel
+Cron o una Cloud Function agendada), que depende de la decisión de
+hosting de la sección siguiente. Mientras la app esté abierta,
+`useReminderPushWatcher` (ADR-011) sigue cubriendo ese caso
+localmente. Ver ADR-015 en `docs/DECISIONS.md` para el detalle
+completo de esta decisión.
 
 ## 3. Hosting (Vercel u otro)
 

@@ -45,7 +45,7 @@ verificó cada milestone. Actualizado al cerrar M12 — 2026-08-10.
 - [x] Vacunas
 - [x] Tratamientos (dosis siempre manual, nunca calculada por SAMMY)
 - [x] Documentos (subida + almacenamiento local + `ArrayBuffer` fix de WebKit, ADR-009)
-- [x] Recordatorios (Centro de Prioridades, silenciar por tipo, notificaciones locales)
+- [x] Recordatorios (Centro de Prioridades, silenciar por tipo, notificaciones locales + push remoto real reactivo — M7-P1-a, ADR-015; el caso proactivo por cron sigue pendiente, ver `docs/PROGRESS.md`)
 - [x] Preguntas para el profesional
 
 ## IA médica asistiva

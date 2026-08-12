@@ -256,6 +256,13 @@ más adelante no rompe esta capa: `showReminderNotification()` seguiría
 siendo el mismo punto de salida, solo cambiaría quién lo dispara (un
 `push` event del SW en vez de `useReminderPushWatcher`).
 
+**Parcialmente superada por ADR-015**: el bloqueo de VAPID keys/
+servidor ya no existe — hay push remoto real para el caso reactivo
+(otro cuidador registra algo). Esta notificación local sigue siendo la
+única cobertura para el caso proactivo (un pendiente que se vuelve
+"ahora" sin que nadie sincronice nada nuevo) — ver ADR-015 para el
+alcance exacto de qué quedó cubierto y qué no.
+
 ## ADR-012 — Invitaciones de familia como "dispositivo compartido", no multi-dispositivo real
 
 Fecha: 2026-08-10
@@ -362,3 +369,51 @@ Consecuencias: agregar un cuarto tipo de reporte es escribir un nuevo
 no cambia. Confirmado que jsPDF funciona igual en Chromium y en el
 WebKit de Playwright (a diferencia de Web Audio, ADR-013) vía
 `tests/e2e/reports.spec.ts`, que descarga un PDF real en ambos.
+
+## ADR-015 — Push remoto real es reactivo (disparado por sync), no un cron proactivo
+
+Fecha: 2026-08-12
+Estado: Aceptada
+Contexto: ADR-011 documentó push local (app abierta) y dejó push
+remoto real como bloqueo externo por falta de VAPID keys/servidor. El
+usuario ya proveyó las claves VAPID (`docs/PROGRESS.md`); faltaba solo
+el servidor. Un push remoto "completo" tiene dos disparadores posibles:
+(a) reactivo — algo cambia (otro cuidador registra un recordatorio) y
+se notifica a los demás de inmediato; (b) proactivo — un job periódico
+revisa qué está por vencer y notifica aunque nadie haya tocado nada.
+(b) requiere un disparador programado (Vercel Cron o una Cloud
+Function agendada) que a su vez requiere una decisión de hosting/plan
+que todavía no se tomó (`docs/DEPLOYMENT.md`, sección Hosting sigue
+pendiente) — no es solo código, es una dependencia externa real.
+Decisión: construir SOLO (a) ahora. `src/lib/push/web-push-client.ts`
+(wrapper server-only sobre `web-push`, mismo patrón de
+"sin credenciales, no-op" que `src/lib/firebase/admin.ts`) +
+`src/app/api/push/subscribe` (guarda la suscripción del navegador,
+verificada contra el ID token de Firebase Auth y la membresía real de
+la familia) + `src/app/api/push/notify` (envía a los demás cuidadores
+de la familia, excluyendo al autor del cambio, podando suscripciones
+expiradas que respondan 404/410). `src/sync/transport.ts` dispara
+`notify` de forma best-effort después de un push exitoso de un
+`ReminderRecord` — nunca bloquea ni rompe la sincronización si el push
+remoto falla (misma filosofía que el resto del transport: un fallo de
+un efecto secundario no debe tumbar la operación principal).
+`pushSubscriptions` en Firestore es explícitamente `allow read, write:
+if false` para el cliente — solo el Admin SDK (estas dos rutas) la
+toca, nunca `firestoreTransport`/`pull-sync` (no es una entidad de
+dominio, es infraestructura por-dispositivo).
+Alternativas: (a) esperar a tener hosting/cron decidido antes de
+construir nada de M7-P1-a — descartado, el caso reactivo es real y
+útil hoy sin esa dependencia, igual que ADR-011 decidió no esperar por
+VAPID keys en su momento; (b) Firebase Cloud Messaging en vez de Web
+Push estándar — descartado, exige un SDK cliente adicional
+(`firebase/messaging`) y sigue necesitando el mismo disparador
+proactivo/programado para el caso (b), así que no resuelve la
+dependencia de hosting/cron, solo cambia el protocolo de envío.
+Consecuencias: un recordatorio que se vuelve "ahora" por el simple
+paso del tiempo (sin que nadie sincronice nada) sigue sin generar push
+remoto — ver ADR-011 para la cobertura local que sí existe mientras
+tanto. Documentado explícitamente en `docs/PROGRESS.md` como el gap
+restante de M7, no fingido como resuelto. Migrar a (b) más adelante no
+rompe nada de esto: `sendWebPush()` seguiría siendo el mismo punto de
+envío, solo cambiaría quién lo dispara (un cron en vez de
+`transport.ts`).

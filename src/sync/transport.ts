@@ -120,6 +120,16 @@ export const firestoreTransport: SyncTransport = {
       // dominio (Dexie lo guarda sin problema); se omite el campo por
       // completo al escribir a Firestore en vez de forzar un valor.
       await setDoc(doc(db, entry.entityTable, docId), stripUndefinedFields(record));
+
+      // Push remoto real (M7-P1-a, ADR-015): best-effort, nunca puede
+      // hacer que este `push()` reporte fallo — un recordatorio ya
+      // quedó sincronizado en Firestore aunque avisar a los demás
+      // cuidadores falle (sin red para esa segunda llamada, VAPID sin
+      // configurar, etc.).
+      if (entry.entityTable === "reminders" && entry.operation !== "delete") {
+        await notifyFamilyOfReminder(record, auth).catch(() => undefined);
+      }
+
       return { ok: true };
     } catch (error) {
       return {
@@ -130,6 +140,35 @@ export const firestoreTransport: SyncTransport = {
     }
   },
 };
+
+/**
+ * Avisa a los DEMÁS cuidadores de la familia (nunca al autor) que hay
+ * un recordatorio nuevo/actualizado — ver `src/app/api/push/notify`.
+ * Silencioso ante cualquier fallo (sin `NEXT_PUBLIC_VAPID_PUBLIC_KEY`
+ * configurada, sin red para esta llamada específica, etc.) — nunca
+ * debe tumbar el `push()` que sí importa (el dato ya está en Firestore).
+ */
+async function notifyFamilyOfReminder(
+  record: Record<string, unknown>,
+  auth: NonNullable<ReturnType<typeof getFirebaseAuthOrNull>>,
+): Promise<void> {
+  const familyId = record.familyId;
+  const title = record.title;
+  if (typeof familyId !== "string" || typeof title !== "string") return;
+
+  const idToken = await auth.currentUser?.getIdToken();
+  if (!idToken) return;
+
+  await fetch("/api/push/notify", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${idToken}` },
+    body: JSON.stringify({
+      familyId,
+      title: "SAMMY — Nuevo recordatorio",
+      body: title,
+    }),
+  });
+}
 
 function stripUndefinedFields(value: Record<string, unknown>): Record<string, unknown> {
   const result: Record<string, unknown> = {};

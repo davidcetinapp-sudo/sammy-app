@@ -147,21 +147,49 @@ self.addEventListener("fetch", (event) => {
 
 serwist.addEventListeners();
 
-// Notificaciones locales de recordatorios (M7, src/features/notifications/).
-// No hay push remoto real todavía (sin VAPID keys/servidor — ADR-011),
-// así que no hay listener de `push` aquí: solo enfocar/abrir la app al
-// tocar una notificación disparada por `showReminderNotification()`.
+// Notificaciones locales de recordatorios (M7, src/features/notifications/)
+// Y push remoto real (M7-P1-a, ADR-015) comparten el mismo listener de
+// clic de abajo. `push` es el evento que solo existe para el remoto —
+// llega con la app cerrada, así que no hay ningún React montado que
+// pueda reaccionar; el propio Service Worker arma la notificación
+// desde el payload JSON que mandó `src/app/api/push/notify`.
+self.addEventListener("push", (event) => {
+  let payload: { title?: string; body?: string; url?: string } = {};
+  try {
+    payload = event.data?.json() ?? {};
+  } catch {
+    // Payload no-JSON (no debería pasar, notify siempre manda JSON) —
+    // mostrar algo genérico en vez de no mostrar nada.
+  }
+  const title = payload.title ?? "SAMMY";
+  event.waitUntil(
+    self.registration.showNotification(title, {
+      body: payload.body ?? "Tienes una novedad nueva.",
+      icon: "/icons/icon-192.png",
+      data: { url: payload.url ?? "/reminders" },
+    }),
+  );
+});
+
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
+  // Solo la remota (push real) trae `data.url` — la local siempre
+  // apuntó a `/reminders` sin necesitarlo, así que ese sigue siendo el
+  // default para no cambiar su comportamiento.
+  const url =
+    (event.notification.data as { url?: string } | undefined)?.url ?? "/reminders";
   event.waitUntil(
     (async () => {
       const clientsList = await self.clients.matchAll({ type: "window" });
-      const existing = clientsList.find((client) => "focus" in client);
+      const existing = clientsList.find(
+        (client): client is WindowClient => "focus" in client,
+      );
       if (existing) {
         await existing.focus();
+        if ("navigate" in existing) await existing.navigate(url).catch(() => undefined);
         return;
       }
-      await self.clients.openWindow("/reminders");
+      await self.clients.openWindow(url);
     })(),
   );
 });

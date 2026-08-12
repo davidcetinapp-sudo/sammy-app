@@ -62,3 +62,6 @@ next-env.d.ts
 
 # Credencial temporal generada por scripts/gen-service-account.mjs — nunca commitear
 .firebase-sa-temp.json
+
+.vercel
+.env*

@@ -5,7 +5,7 @@ import Link from "next/link";
 import { AlertTriangle, ArrowLeft, Ear, Mic, Play } from "lucide-react";
 import { usePrimaryBaby } from "@/features/baby/use-primary-baby";
 import { useAuth } from "@/features/auth/auth-context";
-import { mockCryDetectionProvider } from "@/lib/cry-detection/mock-provider";
+import { yamnetCryDetectionProvider } from "@/lib/cry-detection/yamnet-provider";
 import type { CryDetectionEvent } from "@/lib/cry-detection/types";
 import { CALM_SOUNDS } from "@/domain/calm/sound-library";
 import { bestSound, computeSoundStats } from "@/domain/calm/favorite-ranking";
@@ -17,12 +17,14 @@ import { useLiveQuery } from "dexie-react-hooks";
 const FEATURE_ENABLED = process.env.NEXT_PUBLIC_ENABLE_CRY_DETECTION === "true";
 
 /**
- * Detector de llanto — experimental (sección 36 del master doc).
- * Arquitectura desacoplada (`CryDetectionProvider`) lista para un
- * modelo real; hoy solo existe un mock que pide permiso de micrófono
- * de verdad pero nunca analiza el audio (ver `mock-provider.ts`). Esta
- * pantalla nunca pretende tener un modelo funcionando cuando no lo
- * hay — el estado "experimental, sin modelo real" es siempre visible.
+ * Detector de llanto (sección 36 del master doc, M9-P1-a). Usa YAMNet
+ * on-device vía `yamnetCryDetectionProvider` — un modelo real, no un
+ * mock (ver `docs/DECISIONS.md` para la decisión completa, incluyendo
+ * el trade-off de privacidad que se acepta a propósito: MediaPipe Tasks
+ * manda métricas anónimas de uso a Google, nunca el audio). Sigue
+ * marcado "experimental" porque YAMNet es de propósito general, no
+ * entrenado específicamente para llanto de bebé — el `confidence` que
+ * muestra es siempre "posible llanto", nunca una certeza.
  */
 export default function CryDetectionPage() {
   const baby = usePrimaryBaby();
@@ -42,7 +44,7 @@ export default function CryDetectionPage() {
   async function activate() {
     setError(null);
     try {
-      await mockCryDetectionProvider.start((event) => {
+      await yamnetCryDetectionProvider.start((event) => {
         setLastEvent(event);
         setLogged(false);
         if (autoPlayFavorite && favoriteSoundId) {
@@ -60,7 +62,7 @@ export default function CryDetectionPage() {
   }
 
   function deactivate() {
-    mockCryDetectionProvider.stop();
+    yamnetCryDetectionProvider.stop();
     setListening(false);
     setLastEvent(null);
   }
@@ -95,9 +97,10 @@ export default function CryDetectionPage() {
       <div className="bg-surface-muted flex items-start gap-2 rounded-lg p-3">
         <AlertTriangle className="text-amber mt-0.5 h-4 w-4 shrink-0" />
         <p className="text-text-secondary text-xs">
-          Función experimental. Todavía no hay un modelo de clasificación de audio
-          integrado — esta pantalla existe para probar permisos, consentimiento e
-          indicador de escucha, no para detectar llanto de verdad en producción.
+          Función experimental. Usa un modelo real (YAMNet, on-device) pero de propósito
+          general — no fue entrenado específicamente para llanto de bebé, así que puede
+          confundirlo con otros sonidos agudos. Lo que muestra siempre es &quot;posible
+          llanto&quot;, nunca una certeza médica ni un diagnóstico.
         </p>
       </div>
 
@@ -106,12 +109,17 @@ export default function CryDetectionPage() {
           Esta función está deshabilitada en este build (
           <code className="text-xs">NEXT_PUBLIC_ENABLE_CRY_DETECTION=false</code>).
         </p>
+      ) : !yamnetCryDetectionProvider.isSupported() ? (
+        <p className="text-text-secondary text-sm">
+          Tu navegador no soporta esta función (necesita WebAssembly y AudioContext).
+        </p>
       ) : !listening ? (
         <div className="flex flex-col gap-3">
           <p className="text-text-secondary text-sm">
-            Al activar, SAMMY pedirá permiso de micrófono. El audio nunca se envía a
-            ningún servidor ni se graba de forma permanente — solo se usaría en el
-            dispositivo.
+            Al activar, SAMMY pedirá permiso de micrófono. El audio se analiza en este
+            dispositivo y nunca se graba ni se envía a ningún servidor — pero la librería
+            que hace el análisis (MediaPipe, de Google) sí manda a Google métricas
+            anónimas de uso de la librería (nunca el audio en sí).
           </p>
           {error ? <p className="text-coral text-sm font-semibold">{error}</p> : null}
           <button
@@ -174,14 +182,6 @@ export default function CryDetectionPage() {
               </div>
             </div>
           ) : null}
-
-          <button
-            type="button"
-            onClick={() => mockCryDetectionProvider.simulateDetection()}
-            className="text-text-secondary text-xs underline"
-          >
-            Simular detección (solo pruebas — el mock no analiza audio real)
-          </button>
 
           <button
             type="button"

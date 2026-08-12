@@ -1,0 +1,5 @@
+# Assets binarios reales (WASM, modelos ML) — nunca deben pasar por la
+# conversión de fin de línea LF/CRLF de Git, que los corrompería.
+# Ver public/mediapipe/ (M9-P1-a, ADR-016).
+*.wasm binary
+*.tflite binary

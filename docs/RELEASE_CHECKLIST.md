@@ -60,7 +60,7 @@ verificó cada milestone. Actualizado al cerrar M12 — 2026-08-10.
 
 - [x] Sonidos de calma (sintetizados con Web Audio API, sin archivos de terceros)
 - [x] Timer, feedback, favorito aprendido de feedback repetido
-- [ ] Detector de llanto — **experimental por diseño** (sección 36 del master doc): UI, permisos, consentimiento e indicador completos; sin modelo de clasificación real integrado. Nunca se presenta como funcionando en producción — ver `docs/AI_SAFETY.md`
+- [x] Detector de llanto — **experimental por diseño** (sección 36 del master doc): UI, permisos, consentimiento e indicador completos, con un modelo real on-device (YAMNet vía MediaPipe, M9-P1-a, ADR-016) — "experimental" porque el modelo es de propósito general, no entrenado solo para bebés, nunca porque esté fingiendo funcionar. `confidence` sigue sin presentarse jamás como certeza clínica — ver `docs/AI_SAFETY.md`
 
 ## Seguridad y privacidad
 

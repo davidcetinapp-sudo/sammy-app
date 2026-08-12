@@ -62,6 +62,16 @@ usuario, timestamp y acción — nunca el documento/contenido completo.
 - PIN local opcional en la PWA — sin prometer seguridad biométrica que
   el navegador no puede garantizar realmente.
 - Sin analytics invasivos; nunca enviar contenido médico a analytics.
+- **Excepción conocida y documentada, no un descuido**: el detector de
+  llanto (`src/lib/cry-detection/yamnet-provider.ts`, M9-P1-a) usa
+  `@mediapipe/tasks-audio` (Google) para correr YAMNet on-device. El
+  audio del micrófono nunca sale del dispositivo, pero la librería sí
+  manda a Google métricas anónimas de rendimiento/uso (no el audio, no
+  su contenido) sin opción de desactivarlo hoy — decisión consciente
+  del usuario del proyecto, comunicada en el texto de consentimiento
+  antes de activar el micrófono. Ver `docs/DECISIONS.md` (ADR de esta
+  integración) para el detalle completo, incluidas las alternativas
+  descartadas.
 
 ## Almacenamiento de archivos
 

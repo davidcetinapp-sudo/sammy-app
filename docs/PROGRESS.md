@@ -37,7 +37,7 @@ real de sync (push) contra el proyecto ya en producción. Quedan:
 
 - [x] M7-P1-a — **Push remoto real, implementado (ADR-015)**: cuando un cuidador registra/actualiza un recordatorio, los DEMÁS cuidadores de la familia reciben push real aunque tengan la app cerrada. Ver "Terminadas" abajo para el detalle completo. Alcance que queda sin cerrar (documentado, no fingido): el caso PROACTIVO (un recordatorio que se vuelve "ahora" sin que nadie sincronice nada) sigue sin push remoto — requeriría un cron, bloqueado en la decisión de hosting (Pendientes P2)
 - [ ] M8-P1-b — **Redeploy pendiente**: push Y pull están implementados y probados (`src/sync/transport.ts` + `src/sync/pull-sync.ts`, ver "Terminadas" abajo). Al construir pull-sync se encontró que `firebase/firestore.rules` bloqueaba el propio flujo de unirse a una familia desde un dispositivo nuevo (`invitations` solo permitía lectura a quien YA era miembro — quien se une por definición todavía no lo es). Se corrigió el archivo de reglas (`allow get` para cualquier usuario autenticado con el enlace exacto, `allow list` sigue exigiendo membresía), pero **necesita el mismo paso manual que la vez anterior** — `firebase deploy --only firestore:rules` — para que tome efecto en el proyecto real; el archivo local ya lo tiene, el desplegado en producción todavía no. El mismo redeploy también lleva la regla nueva de `pushSubscriptions` (M7-P1-a)
-- [ ] M9-P1-a — Modelo real de clasificación de llanto — hoy `CryDetectionProvider` solo tiene el mock (permiso de micrófono real, sin análisis de audio); sección 36 exige explícitamente no simular que funciona en producción, así que se deja como experimental hasta que exista un modelo viable
+- [x] M9-P1-a — **Modelo real de clasificación de llanto, implementado (ADR-016)**: `CryDetectionProvider` ahora usa YAMNet on-device vía `@mediapipe/tasks-audio`, no un mock. Ver "Terminadas" abajo para el detalle completo, incluyendo el bug real de hosting encontrado (URLs de TF Hub rotas por la migración a Kaggle) y el trade-off de privacidad aceptado (telemetría anónima de MediaPipe, nunca el audio).
 
 ## Pendientes P2
 
@@ -285,6 +285,14 @@ Todo lo siguiente se verificó EN VIVO, no solo "compila":
 
   Tests: 4 nuevos en `pull-sync.test.ts` (conflicto real detectado y marcado, contenido idéntico no genera conflicto falso), 5 nuevos en `conflict-repository.test.ts` (crear, listar solo no-resueltos ordenados, resolver "local", resolver "remote" con bump de version + reencolado, resolver dos veces es no-op).
 
+- [x] **Detector de llanto real — YAMNet vía MediaPipe Tasks (M9-P1-a, ADR-016)**: `src/lib/cry-detection/yamnet-provider.ts` reemplaza al mock en `/calm/cry-detection` — implementa `CryDetectionProvider` con un modelo real, on-device (`@mediapipe/tasks-audio`, Google, Apache 2.0), no un mock que solo pide permiso sin analizar nada. Investigación previa a construir esto: se descartaron modelos de "razón del llanto" (resuelven el problema equivocado, la interfaz es binaria; ~38.5% de accuracy real; sin ruta a navegador), repos académicos (sin mantenimiento, Python-only) y APIs comerciales en la nube (violan "no enviar audio crudo a nube por defecto", agregan costo recurrente).
+
+  **Bug real encontrado al construir esto**: la URL "oficial" que documentan los tutoriales de TensorFlow Hub para YAMNet en TensorFlow.js ya no funciona — confirmado con `curl` en vivo, no en teoría. Google migró el hosting de TF Hub a Kaggle Models; el enlace ahora exige autenticación. Hasta la propia guía oficial de MediaPipe Audio Classifier referencia una URL que también da 404 hoy. Se encontró y verificó (HTTP 200 real) la única URL que sí sirve el modelo sin auth: el bucket público específico de MediaPipe (`storage.googleapis.com/mediapipe-models/...`, no el de TF Hub general). Por eso el wasm runtime y el modelo (~24MB en total) quedan autoalojados en `public/mediapipe/` en vez de cargados de un CDN externo en cada uso — evita depender de una URL que ya demostró poder romperse, y el Service Worker los cachea para uso offline.
+
+  **Trade-off de privacidad aceptado explícitamente, no un descuido**: MediaPipe Tasks nunca envía el audio a Google, pero sí manda métricas anónimas de rendimiento/uso de la librería, sin opción de desactivarlo (issue abierto sin resolver en su repo). Documentado en `docs/SECURITY.md`, comunicado al usuario final en el texto de consentimiento antes de activar el micrófono. Se consideró una ruta 100% sin telemetría (TensorFlow.js puro) pero se descartó: depende de la misma infraestructura de Google que ya se vio rota, y la alternativa que evitaría MediaPipe (`@tensorflow/tfjs-tflite`) lleva 3 años sin publicar versión.
+
+  Ver ADR-016 en `docs/DECISIONS.md` para el detalle completo de la decisión, incluidas todas las alternativas descartadas.
+
 - [x] **Aislamiento del E2E** — con `.env.local` real presente,
       `next build && next start` (lo que usa el E2E) heredaba Firebase Y
       Gemini reales, rompiendo el determinismo de la suite entera
@@ -319,10 +327,6 @@ dev`/`build` normales
   emulador local sigue sin estar disponible, pero ya no es crítico: las
   reglas están verificadas contra el proyecto real, no solo el
   emulador.
-- **Modelo real de detección de llanto**: no hay un clasificador
-  on-device integrado (requeriría elegir/descargar/licenciar un
-  modelo — decisión del usuario). `CryDetectionProvider` mock cubre
-  toda la UI/permisos/flujo; no bloquea M9 ni milestones posteriores.
 - **Cloud Storage (Blaze) / Vercel / dominio real**: decisiones de
   costo/cuenta del usuario — guía completa en `docs/DEPLOYMENT.md`,
   nada de esto bloquea que la app funcione localmente hoy.

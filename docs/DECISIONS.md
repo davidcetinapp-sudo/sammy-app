@@ -417,3 +417,80 @@ restante de M7, no fingido como resuelto. Migrar a (b) más adelante no
 rompe nada de esto: `sendWebPush()` seguiría siendo el mismo punto de
 envío, solo cambiaría quién lo dispara (un cron en vez de
 `transport.ts`).
+
+## ADR-016 — Detector de llanto real: YAMNet vía MediaPipe Tasks, autoalojado
+
+Fecha: 2026-08-12
+Estado: Aceptada
+Contexto: sección 36 del master doc pedía un `CryDetectionProvider`
+real, sin especificar qué modelo — decisión bloqueada hasta investigar
+opciones concretas (M9-P1-a, `docs/PROGRESS.md`). Se investigaron y
+descartaron: (a) modelos que clasifican la RAZÓN del llanto (ej.
+`foduucom/baby-cry-classification` en Hugging Face) — resuelven un
+problema distinto al que pide la interfaz (`CryDetectionEvent` es
+binario: "posible llanto" + confidence, no una razón), con accuracy
+real reportada de ~38.5% y sin ruta a navegador (Python/joblib); (b)
+repos académicos de detección de llanto — código de investigación en
+Python/Keras, sin build para navegador, sin mantenimiento visible; (c)
+APIs comerciales en la nube (ChatterBaby, Zoundream, etc.) —
+contradicen "no enviar audio crudo a nube por defecto" y agregan un
+costo recurrente + dependencia externa que ningún otro feature de
+SAMMY tiene.
+Decisión: YAMNet (Google, Apache 2.0) — un clasificador de audio de
+propósito general con 521 clases de AudioSet, una de ellas "Baby cry,
+infant cry" — corriendo on-device vía `@mediapipe/tasks-audio`
+(paquete oficial de Google, Apache 2.0, mantenido activamente).
+`src/lib/cry-detection/yamnet-provider.ts` implementa
+`CryDetectionProvider`: captura PCM crudo del micrófono vía Web Audio
+(`ScriptProcessorNode`, ver el propio archivo para el porqué de esa
+elección sobre `AudioWorklet`), clasifica ventanas de ~1s, y exige 2
+ventanas seguidas por encima del umbral antes de disparar una
+detección (mitiga falsos positivos de un modelo no entrenado
+específicamente para esto).
+
+**Bug real encontrado al construir esto**: la URL "oficial" que
+documentan los tutoriales de TensorFlow Hub para cargar YAMNet en
+TensorFlow.js (`tfhub.dev/google/tfjs-model/yamnet/tfjs/1`) **ya no
+funciona** — confirmado en vivo con `curl`, no en teoría. Google migró
+el hosting de TF Hub a Kaggle Models; el enlace ahora redirige a un
+endpoint de Kaggle que exige autenticación. Hasta la propia guía
+oficial de MediaPipe para Audio Classifier en la web
+(`developers.google.com/edge/mediapipe/...`) referencia una URL
+`.tflite` de ese mismo dominio que también devuelve 404 hoy. La única
+URL que se verificó funcionando de verdad (HTTP 200 real) fue
+`storage.googleapis.com/mediapipe-models/audio_classifier/yamnet/float32/1/yamnet.tflite`
+— el bucket público específico de MediaPipe, no el de TF Hub general.
+
+Por eso el wasm runtime de `@mediapipe/tasks-audio` (`public/mediapipe/wasm/`,
+copiado literal de `node_modules/@mediapipe/tasks-audio/wasm/`) y el
+modelo (`public/mediapipe/yamnet.tflite`, ~4.1MB, descargado de la URL
+verificada arriba) quedan **autoalojados en el repo**, no cargados de
+un CDN externo en cada uso — evita repetir el mismo tipo de sorpresa
+si Google vuelve a mover el hosting, y deja que el Service Worker los
+cachee para uso offline real.
+
+**Trade-off de privacidad, aceptado explícitamente por el usuario del
+proyecto, no un descuido**: el aviso de privacidad del propio paquete
+dice que el audio nunca sale del dispositivo, pero MediaPipe Tasks sí
+manda a Google métricas anónimas de rendimiento/uso de la librería —
+sin ninguna opción documentada para desactivarlo (hay un issue abierto
+sin resolver pidiendo esa opción en el repo de MediaPipe). Se
+consideró seguir buscando una ruta 100% sin telemetría (reconstruir
+los pesos de YAMNet en formato TensorFlow.js puro, sin el wrapper de
+MediaPipe) pero se descartó por ahora: la ruta de conversión oficial
+depende de la misma infraestructura de Google que ya se vio rota una
+vez en esta misma investigación, y `@tensorflow/tfjs-tflite` (la
+alternativa que sí evitaría MediaPipe) lleva 3 años sin publicar una
+versión — no es una base responsable para una feature de producción.
+Documentado en `docs/SECURITY.md` y comunicado al usuario final en el
+texto de consentimiento antes de activar el micrófono.
+Alternativas: ver "Contexto" arriba para las descartadas antes de
+llegar a YAMNet.
+Consecuencias: la detección puede confundir otros sonidos agudos con
+llanto (YAMNet no fue entrenado solo para bebés) — el
+`CryDetectionEvent.confidence` sigue documentado como "nunca certeza
+clínica" en `types.ts`, y la UI nunca lo presenta como diagnóstico. Si
+en el futuro Google agrega una forma de desactivar la telemetría, o
+aparece una ruta de conversión a TensorFlow.js puro que no dependa de
+infraestructura frágil, migrar es solo cambiar
+`yamnet-provider.ts` — la interfaz `CryDetectionProvider` no cambia.

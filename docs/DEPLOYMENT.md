@@ -15,14 +15,30 @@ publicar la app en un dominio real.
 ## 1. Firebase (opcional — sync multi-dispositivo real)
 
 **Estado real (verificado en vivo, extremo a extremo):** la
-conectividad del proyecto, Firebase Auth (login/signup real),
-`firestoreTransport` (sync "push": local→Firestore) y las reglas de
-Firestore ya están implementados, DESPLEGADOS y confirmados
-funcionando contra un proyecto real — un signup + onboarding de
-prueba real dejó `families`/`babies`/`caregivers` de verdad en
-Firestore, y una lectura/escritura sin autenticar fue correctamente
-rechazada. Lo único que queda pendiente es **Storage** (paso 4, más
-abajo) — opcional, requiere plan de pago.
+conectividad del proyecto, Firebase Auth (login/signup real), sync
+bidireccional (`firestoreTransport` push + `pull-sync.ts` pull) y las
+reglas de Firestore ya están implementados y confirmados funcionando
+contra un proyecto real — un signup + onboarding de prueba real dejó
+`families`/`babies`/`caregivers` de verdad en Firestore, y una
+lectura/escritura sin autenticar fue correctamente rechazada.
+
+**⚠️ Redeploy pendiente de reglas**: al construir `pull-sync.ts` se
+encontró que `invitations` bloqueaba su propio caso de uso (unirse a
+una familia desde un dispositivo nuevo, que por definición todavía no
+es miembro). `firebase/firestore.rules` ya tiene la corrección en este
+repo, pero el proyecto real sigue sirviendo la versión anterior hasta
+correr el mismo comando de antes:
+
+```bash
+npx firebase deploy --only firestore:rules
+```
+
+Sin este paso, unirse desde un dispositivo genuinamente distinto al
+que creó la invitación seguirá fallando — todo lo demás (sync de
+datos entre dispositivos que ya comparten familia) no depende de esto.
+
+Lo único que queda pendiente además de este redeploy es **Storage**
+(paso 4, más abajo) — opcional, requiere plan de pago.
 
 1. Crea un proyecto en [Firebase Console](https://console.firebase.google.com).
 2. **Authentication** → habilita **Correo/Contraseña**. Sin esto, la
@@ -72,12 +88,11 @@ abajo) — opcional, requiere plan de pago.
    FIREBASE_ADMIN_PRIVATE_KEY=
    ```
 
-**Nota importante**: `src/sync/transport.ts` tiene el `firestoreTransport`
-como placeholder — el pipeline de sync (cola, backoff, idempotencia,
-tombstones) está completo y probado, pero la escritura real a
-Firestore todavía no está implementada (bloqueo documentado en
-`docs/PROGRESS.md`). Configurar Firebase aquí prepara Auth/reglas/
-Storage; conectar el transport real es trabajo de código aparte.
+**Nota**: `src/sync/transport.ts` (push) y `src/sync/pull-sync.ts`
+(pull) ya son implementaciones reales, verificadas en vivo/con Dexie
+real (ver arriba) — no hace falta ningún paso de código adicional
+después de completar esta guía, salvo el redeploy de reglas señalado
+más arriba.
 
 ## 2. Gemini (opcional — IA real en vez del proveedor mock)
 

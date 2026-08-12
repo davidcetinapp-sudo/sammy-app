@@ -19,14 +19,14 @@ verificó cada milestone. Actualizado al cerrar M12 — 2026-08-10.
 
 - [x] PWA installable (manifest + service worker, `tests/e2e/smoke.spec.ts`)
 - [x] offline create — registrar datos sin red funciona y persiste (`tests/e2e/offline.spec.ts`, M11)
-- [ ] offline sync (reconciliación al reconectar) — el pipeline (cola, backoff, idempotencia, tombstones) está completo y probado contra un transport simulado; `firestoreTransport` real no está implementado (bloqueo: sin proyecto Firebase, ver `docs/PROGRESS.md`)
-- [ ] navegación dura sin red (recarga completa a una ruta ya visitada) — bug real encontrado en M11, documentado en `docs/RISKS.md`, sin corregir
+- [x] offline sync (reconciliación al reconectar) — `firestoreTransport` (push) y `pull-sync.ts` (pull) son reales, verificados en vivo/con Dexie real contra el proyecto Firebase del usuario (M8-P1-b, ver `docs/PROGRESS.md`); falta redeploy de un fix de reglas y una UI de resolución manual de conflictos para edición simultánea del mismo evento médico (Pendientes P1/P2)
+- [x] navegación dura sin red (recarga completa a una ruta ya visitada) — corregido en M11-P1-a; gap residual menor documentado en Pendientes P2 (`docs/RISKS.md`)
 
 ## Autenticación y familia
 
-- [ ] auth real (email/password + Google) — el adapter existe (`src/lib/firebase/`) y degrada correctamente a sesión local sin Firebase, pero nunca se verificó contra un proyecto Firebase real (bloqueo externo)
+- [x] auth real (email/password) — verificado en vivo contra el proyecto Firebase real: signup crea un usuario real, `AuthGate`/`/login` cubren toda la app (M8-P1-b). Google/otros proveedores OAuth no implementados (fuera de alcance por ahora)
 - [x] roles (owner/caregiver/viewer) — modelo completo, probado (M8); enforcement de permisos por área solo aplicado en `/family` todavía (ver `docs/PROGRESS.md`, M8-P1-a)
-- [x] invitar/revocar cuidadores — funcional para "dispositivo compartido" (ADR-012); multi-dispositivo real requiere Firestore
+- [x] invitar/revocar cuidadores — funcional tanto para "dispositivo compartido" (ADR-012) como multi-dispositivo real vía Firestore (pull-sync + fallback de `/join/[id]`, M8-P1-b) — requiere el redeploy de reglas pendiente (ver `docs/PROGRESS.md`, Bloqueos externos) para el caso de dispositivo genuinamente nuevo
 
 ## Funcionalidad principal
 

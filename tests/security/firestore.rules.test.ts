@@ -6,7 +6,16 @@ import {
   initializeTestEnvironment,
   type RulesTestEnvironment,
 } from "@firebase/rules-unit-testing";
-import { doc, getDoc, setDoc, deleteDoc } from "firebase/firestore";
+import {
+  collection,
+  doc,
+  getDoc,
+  getDocs,
+  query,
+  setDoc,
+  deleteDoc,
+  where,
+} from "firebase/firestore";
 import { afterAll, beforeAll, beforeEach, describe, it } from "vitest";
 
 /**
@@ -212,6 +221,56 @@ describe.skipIf(!available)("firestore.rules", () => {
         permissions,
         sourceInvitationId: INVITATION_ID,
       }),
+    );
+  });
+
+  it("allows a non-member to read a single invitation by id (join flow, M8-P1-b)", async () => {
+    const INVITATION_ID = "inv_join_get";
+    await env.withSecurityRulesDisabled(async (context) => {
+      await setDoc(doc(context.firestore(), "invitations", INVITATION_ID), {
+        familyId: FAMILY_ID,
+        familyName: "Familia Demo",
+        role: "viewer",
+        permissions: {
+          routine: true,
+          growth: false,
+          health: false,
+          documents: false,
+          treatments: false,
+          settings: false,
+        },
+      });
+    });
+
+    const stranger = env.authenticatedContext(OTHER_UID);
+    await assertSucceeds(getDoc(doc(stranger.firestore(), "invitations", INVITATION_ID)));
+  });
+
+  it("denies a non-member from listing a family's invitations without the exact id", async () => {
+    await env.withSecurityRulesDisabled(async (context) => {
+      await setDoc(doc(context.firestore(), "invitations", "inv_join_list"), {
+        familyId: FAMILY_ID,
+        familyName: "Familia Demo",
+        role: "viewer",
+        permissions: {
+          routine: true,
+          growth: false,
+          health: false,
+          documents: false,
+          treatments: false,
+          settings: false,
+        },
+      });
+    });
+
+    const stranger = env.authenticatedContext(OTHER_UID);
+    await assertFails(
+      getDocs(
+        query(
+          collection(stranger.firestore(), "invitations"),
+          where("familyId", "==", FAMILY_ID),
+        ),
+      ),
     );
   });
 

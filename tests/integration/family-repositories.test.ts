@@ -82,6 +82,7 @@ describe("invitation-repository", () => {
     const invitation = await createInvitation(
       {
         familyId: FAMILY_ID,
+        familyName: "Familia Demo",
         role: "caregiver",
         permissions: defaultPermissionsForRole("caregiver"),
       },
@@ -95,6 +96,7 @@ describe("invitation-repository", () => {
     const invitation = await createInvitation(
       {
         familyId: FAMILY_ID,
+        familyName: "Familia Demo",
         role: "viewer",
         permissions: defaultPermissionsForRole("viewer"),
       },
@@ -113,6 +115,7 @@ describe("invitation-repository", () => {
     const past = await createInvitation(
       {
         familyId: FAMILY_ID,
+        familyName: "Familia Demo",
         role: "viewer",
         permissions: defaultPermissionsForRole("viewer"),
         expiresAt: "2020-01-01T00:00:00.000Z",
@@ -122,6 +125,7 @@ describe("invitation-repository", () => {
     const noExpiry = await createInvitation(
       {
         familyId: FAMILY_ID,
+        familyName: "Familia Demo",
         role: "viewer",
         permissions: defaultPermissionsForRole("viewer"),
       },
@@ -136,6 +140,7 @@ describe("invitation-repository", () => {
     await createInvitation(
       {
         familyId: FAMILY_ID,
+        familyName: "Familia Demo",
         role: "viewer",
         permissions: defaultPermissionsForRole("viewer"),
         expiresAt: "2020-01-01T00:00:00.000Z",

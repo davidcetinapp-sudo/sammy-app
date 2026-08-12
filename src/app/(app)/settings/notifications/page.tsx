@@ -64,7 +64,13 @@ export default function NotificationSettingsPage() {
     current: boolean,
   ) {
     if (!baby || !session) return;
-    await setNotificationPreference(baby.id, type, { [field]: !current }, session.uid);
+    await setNotificationPreference(
+      baby.familyId,
+      baby.id,
+      type,
+      { [field]: !current },
+      session.uid,
+    );
   }
 
   return (

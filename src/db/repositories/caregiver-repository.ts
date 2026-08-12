@@ -22,3 +22,9 @@ export async function getCaregiverForUser(
   const all = await listCaregiversForFamily(familyId);
   return all.find((c) => c.userId === userId);
 }
+
+/** Todas las membresías locales de un usuario, cruzando familias — usado por `bootstrapMissingFamilies` (src/sync/pull-sync.ts). */
+export async function listCaregiversForUser(userId: string): Promise<CaregiverRecord[]> {
+  const all = await base.list();
+  return all.filter((c) => c.userId === userId);
+}

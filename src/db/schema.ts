@@ -351,6 +351,7 @@ export const SCHEMA_V4 = {
  * silenciado a menos que el usuario lo pida.
  */
 export interface NotificationPreferenceRecord extends SyncEnvelope {
+  familyId: string;
   babyId: string;
   type: ReminderRecord["type"];
   inApp: boolean;
@@ -409,6 +410,17 @@ export interface CaregiverRecord extends SyncEnvelope {
  */
 export interface InvitationRecord extends SyncEnvelope {
   familyId: string;
+  /**
+   * Nombre de la familia, copiado al crear la invitación. Denormalizado
+   * a propósito: `firebase/firestore.rules` solo permite leer
+   * `families/{familyId}` a quien YA es miembro (ver el test "denies a
+   * non-member from reading the family" en
+   * `tests/security/firestore.rules.test.ts`) — quien todavía no se ha
+   * unido no puede leer ese doc para mostrar el nombre en `/join/[id]`,
+   * así que viaja aquí, en el único doc que sí puede leer por tener el
+   * enlace (`allow get` en `invitations`, distinto de `allow list`).
+   */
+  familyName: string;
   role: CaregiverRole;
   permissions: PermissionMap;
   expiresAt?: string;

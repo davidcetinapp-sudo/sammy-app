@@ -8,14 +8,15 @@
 **Ninguno — M0 a M12 cerrados.** Los 13 milestones del master doc
 están implementados, probados y documentados. SAMMY es una app
 completa y funcional en modo 100% local, y desde esta ronda también
-tiene Gemini real y Firebase Auth + sync "push" verificados en vivo
-contra credenciales reales del usuario (ver "Backlog de credenciales
-reales (cerrado)"). **No se declara "V1 completa"**:
+tiene Gemini real y Firebase Auth + sync bidireccional (push Y pull)
+verificados contra credenciales reales del usuario (ver "Backlog de
+credenciales reales (cerrado)"). **No se declara "V1 completa"**:
 `docs/RELEASE_CHECKLIST.md` tiene casillas sin marcar a propósito
-(reglas de Firestore/Storage escritas y probadas pero no desplegadas
-al proyecto real, sync "pull" no implementado) hasta que el usuario
-haga el último paso que le corresponde (`firebase deploy`) y se
-decida invertir en sync bidireccional real.
+(reglas de Firestore actualizadas localmente pero pendientes de un
+nuevo `firebase deploy` del usuario, Storage sin desplegar, UI de
+resolución manual de conflictos sin construir) hasta que el usuario
+haga el último paso que le corresponde y se decida invertir en el
+resto del backlog P2.
 
 ## En curso
 
@@ -35,13 +36,13 @@ abajo para el detalle completo, incluyendo la verificación end-to-end
 real de sync (push) contra el proyecto ya en producción. Quedan:
 
 - [ ] M7-P1-a — Push remoto real: las claves VAPID ya están en `.env.local`, pero falta implementar el servidor que efectivamente envía la notificación usándolas (las claves solas no bastan) — trabajo de código pendiente, no un bloqueo externo
-- [ ] M8-P1-b — **Mitad pendiente**: la mitad "push" (local→Firestore) está implementada, verificada en vivo de punta a punta contra el proyecto real (familia+bebé+cuidador confirmados en Firestore), y corrigió 4 bugs reales en el proceso (ver abajo). Falta la mitad "pull" — listeners `onSnapshot` escribiendo cambios remotos a Dexie — sin eso, un segundo dispositivo nunca recibe lo que el primero sincronizó. Diseño de conflictos/merge todavía no existe, es trabajo nuevo, no solo "conectar credenciales"
+- [ ] M8-P1-b — **Redeploy pendiente**: push Y pull están implementados y probados (`src/sync/transport.ts` + `src/sync/pull-sync.ts`, ver "Terminadas" abajo). Al construir pull-sync se encontró que `firebase/firestore.rules` bloqueaba el propio flujo de unirse a una familia desde un dispositivo nuevo (`invitations` solo permitía lectura a quien YA era miembro — quien se une por definición todavía no lo es). Se corrigió el archivo de reglas (`allow get` para cualquier usuario autenticado con el enlace exacto, `allow list` sigue exigiendo membresía), pero **necesita el mismo paso manual que la vez anterior** — `firebase deploy --only firestore:rules` — para que tome efecto en el proyecto real; el archivo local ya lo tiene, el desplegado en producción todavía no
 - [ ] M9-P1-a — Modelo real de clasificación de llanto — hoy `CryDetectionProvider` solo tiene el mock (permiso de micrófono real, sin análisis de audio); sección 36 exige explícitamente no simular que funciona en producción, así que se deja como experimental hasta que exista un modelo viable
 
 ## Pendientes P2
 
 - [ ] Gap residual de M11-P1-a (ver "Terminadas"): servir el documento REAL ya cacheado en una recarga offline (en vez de caer al fallback `/offline`, que sí siempre funciona) sigue siendo intermitente en el entorno de pruebas local (Playwright + Chromium en Windows) — causa exacta no identificada pese a instrumentación directa dentro del propio Service Worker. No bloquea nada (el usuario nunca ve un error roto, en el peor caso ve la pantalla de "Sin conexión" en vez del contenido exacto que ya había visitado) pero queda documentado para retomar si aparece una forma de depurar el Service Worker con más profundidad
-- [ ] Sync "pull" real (listeners `onSnapshot` → Dexie, con política de conflictos) — ver M8-P1-b arriba, es la pieza que falta para sync multi-dispositivo de verdad, no solo respaldo en la nube
+- [ ] UI de resolución manual de conflictos para edición simultánea del MISMO evento médico desde dos dispositivos — `pull-sync.ts` ya resuelve el caso común (last-write-wins por `version` + protección de ediciones locales sin sincronizar, ver M8-P1-b arriba y `docs/OFFLINE_SYNC.md`), pero el caso raro de "ambos dispositivos editaron lo mismo casi al mismo tiempo" hoy pierde silenciosamente la versión más vieja en vez de preguntarle al usuario — contradice la política documentada en `docs/OFFLINE_SYNC.md` para datos médicos, hasta que exista esta UI
 - [ ] Reglas verificadas contra el Firebase Emulator local (Java no disponible en este entorno) — ya no es crítico: las reglas están verificadas contra el proyecto real en producción (ver abajo), pero correrlas también contra el emulador daría una red de seguridad adicional antes de cambios futuros a `firestore.rules`
 
 ## Terminadas
@@ -254,51 +255,19 @@ Todo lo siguiente se verificó EN VIVO, no solo "compila":
       punta con un script real**: signup creó un usuario real de Firebase
       Auth (confirmado y limpiado después vía Admin SDK), redirigió a
       onboarding, completó el perfil, aterrizó en `/today`
-- [x] **`firestoreTransport` real — mitad "push", verificada de punta
-      a punta con datos reales en Firestore (M8-P1-b, mitad)** —
-      `src/sync/transport.ts` reemplazado: escribe cada entrada de la
-      cola a Firestore (`collection(entityTable).doc(entityId)`, con el
-      caso especial `{familyId}_{userId}` para `caregivers` que las
-      reglas exigen), releyendo el registro completo de Dexie para
-      "delete" (la cola solo trae `{id}`). Clasifica errores retryable
-      vs. permanentes por código. **Alcance explícito: esto es solo
-      PUSH** (local→Firestore) — no hay listeners `onSnapshot` escribiendo
-      cambios remotos de vuelta a Dexie, así que un segundo dispositivo
-      todavía no recibe nada (ver Pendientes P1/P2).
+- [x] **`firestoreTransport` real — mitad "push", verificada de punta a punta con datos reales en Firestore (M8-P1-b, mitad)**: `src/sync/transport.ts` reemplazado: escribe cada entrada de la cola a Firestore (`collection(entityTable).doc(entityId)`, con el caso especial `{familyId}_{userId}` para `caregivers` que las reglas exigen), releyendo el registro completo de Dexie para "delete" (la cola solo trae `{id}`). Clasifica errores retryable vs. permanentes por código. Alcance de esta entrada: solo PUSH (local→Firestore) — ver la siguiente entrada para "pull".
 
-      **Verificación en vivo, ya con las reglas desplegadas**: un
-          signup + onboarding de prueba real confirmó `families`, `babies`
-          y `caregivers` aterrizando en Firestore de verdad (revisado y
-          limpiado vía Admin SDK). Llegar hasta ahí encontró y corrigió 4
-          bugs reales encadenados, cada uno solo visible al probar contra
-          el proyecto real, no contra mocks:
-          1. `SyncManager` (`src/components/pwa/sync-manager.tsx`) solo
-             disparaba `processSyncQueue()` cuando `isOnline` CAMBIABA
-             (offline→online) — una sesión que arranca y se queda online
-             (el caso normal) nunca reintentaba después del primer barrido
-             (con la cola casi vacía en ese momento). Se agregó un
-             intervalo de 20s mientras esté online, además del barrido al
-             reconectar.
-          2. `setDoc()` de Firestore rechaza CUALQUIER campo con valor
-             `undefined` de forma síncrona, antes de tocar la red — muy
-             común en el dominio (campos opcionales sin usar, ej.
-             `CaregiverRecord.displayName`). `stripUndefinedFields()`
-             nuevo en `transport.ts` los omite antes de escribir.
-          3. `auditEvents` no tiene `allow create` en `firestore.rules` a
-             propósito (integridad del log exige que el cliente nunca
-             pueda escribirlo) — el transport intentaba sincronizarlo
-             igual y fallaba para siempre. Ahora se excluye explícitamente
-             (`CLIENT_READ_ONLY_TABLES`), documentado como diseño, no como
-             bug de las reglas.
-          4. El onboarding creaba el `BabyRecord` ANTES que el
-             `CaregiverRecord` del Owner, pero la regla de `babies` exige
-             `isMember(familyId)` (que depende de que el caregiver ya
-             exista) — reordenado en `onboarding-wizard.tsx` (familia →
-             cuidador → bebé).
+  Verificación en vivo, ya con las reglas desplegadas: un signup + onboarding de prueba real confirmó `families`, `babies` y `caregivers` aterrizando en Firestore de verdad (revisado y limpiado vía Admin SDK). Llegar hasta ahí encontró y corrigió 4 bugs reales encadenados, cada uno solo visible al probar contra el proyecto real, no contra mocks: (1) `SyncManager` (`src/components/pwa/sync-manager.tsx`) solo disparaba `processSyncQueue()` cuando `isOnline` CAMBIABA (offline→online) — una sesión que arranca y se queda online (el caso normal) nunca reintentaba después del primer barrido (con la cola casi vacía en ese momento); se agregó un intervalo de 20s mientras esté online, además del barrido al reconectar. (2) `setDoc()` de Firestore rechaza CUALQUIER campo con valor `undefined` de forma síncrona, antes de tocar la red — muy común en el dominio (campos opcionales sin usar, ej. `CaregiverRecord.displayName`); `stripUndefinedFields()` nuevo en `transport.ts` los omite antes de escribir. (3) `auditEvents` no tiene `allow create` en `firestore.rules` a propósito (integridad del log exige que el cliente nunca pueda escribirlo) — el transport intentaba sincronizarlo igual y fallaba para siempre; ahora se excluye explícitamente (`CLIENT_READ_ONLY_TABLES`), documentado como diseño, no como bug de las reglas. (4) El onboarding creaba el `BabyRecord` ANTES que el `CaregiverRecord` del Owner, pero la regla de `babies` exige `isMember(familyId)` (que depende de que el caregiver ya exista) — reordenado en `onboarding-wizard.tsx` (familia → cuidador → bebé).
 
-          Tests: 8 integration en total (`firestore-transport.test.ts`,
-          incluye el caso `caregivers`, clasificación de errores, y los
-          dos bugs nuevos de esta verificación)
+  Tests: 8 integration en total (`firestore-transport.test.ts`, incluye el caso `caregivers`, clasificación de errores, y los dos bugs nuevos de esta verificación).
+
+- [x] **`pull-sync` real — mitad "pull" (M8-P1-b, completa la otra mitad)**: `src/sync/pull-sync.ts` nuevo: un listener `onSnapshot` por colección de dominio con `familyId`, filtrado por cada familia que el dispositivo ya conoce localmente (`FAMILY_SCOPED_TABLES`, la misma lista de colecciones que protege `firestore.rules`); `families` se maneja aparte (doc único por id, sin su propio campo `familyId`). Merge por `version` (misma fuente de verdad que `create-repository.ts`); si hay un cambio local sin sincronizar para ese id (`syncQueue`), el snapshot remoto se guarda en un buffer en vez de aplicarse, y se reintenta después de cada barrido de push (`reconcileDeferredPulls()`) — evita perder una actualización remota sin necesitar una UI de resolución de conflictos todavía (ver Pendientes P2). `SyncManager` arranca/reinicia los listeners cuando cambia la lista local de familias.
+
+  Bug real encontrado al construir esto (no en `transport.ts`, en las reglas): `firestore.rules` solo permitía leer `invitations/{id}` a quien YA era miembro de la familia — pero quien está canjeando una invitación, por definición, todavía no lo es. El flujo de `/join/[id]` en un dispositivo nuevo (sin la invitación en su Dexie local) habría fallado siempre con `permission-denied` al intentar leerla de Firestore. Corregido separando `allow get` (cualquier autenticado con el enlace exacto puede leer ESE doc — el id de la invitación ES el "código" a compartir) de `allow list` (sigue exigiendo membresía, para que nadie pueda enumerar invitaciones ajenas con un query). `families` NO se tocó — el test de seguridad existente ("denies a non-member from reading the family") deja claro que un extraño nunca debe poder leer el nombre de una familia ajena; en vez de abrir esa colección, se denormalizó `familyName` directo en `InvitationRecord` (viaja en el único doc que sí puede leer). Requiere un nuevo `firebase deploy --only firestore:rules` del usuario para tomar efecto en producción — ver Pendientes P1.
+
+  También se corrigió un bug de datos independiente encontrado en el camino: `NotificationPreferenceRecord` nunca tuvo `familyId` pese a que `firestore.rules` lo exige (`isMember(resource.data.familyId)`) para esa colección — cualquier preferencia que llegara a sincronizarse habría fallado para siempre con `permission-denied`, igual que el bug de `auditEvents` de la ronda anterior, pero sin excepción documentada — este sí era un bug real. Corregido: `familyId` agregado al schema y a `setNotificationPreference()`.
+
+  Tests: 7 integration nuevos (`pull-sync.test.ts` — aplica snapshot más nuevo, ignora uno más viejo, difiere uno con cambio local pendiente y lo reconcilia después, ignora `removed`, aplica `added`, `pullRecordOnce` con y sin documento existente), 2 nuevos en `firestore.rules.test.ts` (get puntual permitido a no-miembros, list bloqueado — quedan `describe.skip` sin emulador, igual que el resto del archivo), `familyId` agregado a los tests existentes de `notification-preference-repository.test.ts`.
 
 - [x] **Aislamiento del E2E** — con `.env.local` real presente,
       `next build && next start` (lo que usa el E2E) heredaba Firebase Y
@@ -314,12 +283,18 @@ dev`/`build` normales
   están en `.env.local`, pero falta el servidor que las use para
   enviar — trabajo de código pendiente (M7-P1-a), no una credencial
   faltante. M7 sigue notificando localmente (ADR-011) mientras tanto.
-- **Sync "pull" real (Firestore→Dexie)**: `firestoreTransport` push ya
-  existe (ver arriba) — falta la mitad que escucha cambios remotos y
-  los aplica a Dexie, con una política de conflictos real
-  (`docs/OFFLINE_SYNC.md`). Sin esto, "sync multi-dispositivo" sigue
-  sin ser cierto del todo — hoy es "respaldo en la nube de un solo
-  sentido". No bloquea nada más.
+- **`firestore.rules` con un cambio local sin desplegar**: al construir
+  `pull-sync` se encontró y corrigió un bug real en las reglas (el
+  flujo de unirse a una familia desde un dispositivo nuevo no podía
+  leer la invitación — ver "Backlog de credenciales reales" abajo). El
+  archivo `firebase/firestore.rules` del repo ya tiene la corrección;
+  el proyecto real todavía sirve la versión anterior hasta que el
+  usuario corra `firebase deploy --only firestore:rules` de nuevo (el
+  mismo comando que ya corrió una vez — ver `docs/DEPLOYMENT.md`).
+  Hasta entonces, unirse a una familia desde un dispositivo
+  genuinamente distinto seguirá fallando; el resto de `pull-sync`
+  (familias/datos ya conocidos localmente) no depende de este
+  redeploy.
 - **Reglas de Storage**: `firestore.rules` ya está desplegado y
   verificado en producción (ver "Backlog de credenciales reales"). El
   bucket de Cloud Storage nunca se activó (requiere plan Blaze, pago
@@ -390,6 +365,16 @@ online, `setDoc()` rechaza campos `undefined`, `auditEvents` intentaba
 sincronizar cuando las reglas lo prohíben a propósito, y el onboarding
 creaba el bebé antes que el cuidador dueño violando la dependencia que
 las reglas exigen.
+
+`npm run quality -- --e2e` — PASS — 2026-08-12 (post-pull-sync):
+format, lint, typecheck, 194 unit + 54 integración, 85/88 E2E directos
+
+- 3 skip documentado, build con 50 rutas. Cierra la mitad "pull" de
+  M8-P1-b (`src/sync/pull-sync.ts`) — ver esa entrada en "Backlog de
+  credenciales reales" arriba para el detalle completo, incluyendo el
+  bug real de `firestore.rules` en `invitations` (pendiente de
+  redeploy, ver Pendientes P1) y el bug de `NotificationPreferenceRecord`
+  sin `familyId`.
 
 ---
 

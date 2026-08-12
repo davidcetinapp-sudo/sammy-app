@@ -29,8 +29,17 @@ export async function isTypeMuted(
   return pref ? !pref.inApp : false;
 }
 
-/** Upsert — nunca crea una segunda preferencia para el mismo babyId+type. */
+/**
+ * Upsert — nunca crea una segunda preferencia para el mismo babyId+type.
+ * Requiere `familyId` (no solo `babyId`): `firestore.rules` valida
+ * `isMember(resource.data.familyId)` en esta colección, igual que en
+ * el resto de entidades organizativas — sin el campo, cualquier
+ * preferencia sincronizada quedaría rechazada para siempre con
+ * `permission-denied` (bug real encontrado al diseñar el pull-sync,
+ * ver `docs/RISKS.md`).
+ */
 export async function setNotificationPreference(
+  familyId: string,
   babyId: string,
   type: ReminderRecord["type"],
   patch: Partial<Pick<NotificationPreferenceRecord, "inApp" | "push">>,
@@ -42,7 +51,7 @@ export async function setNotificationPreference(
     return base.update(existing.id, patch);
   }
   return base.create(
-    { babyId, type, inApp: patch.inApp ?? true, push: patch.push ?? true },
+    { familyId, babyId, type, inApp: patch.inApp ?? true, push: patch.push ?? true },
     actorId,
   );
 }

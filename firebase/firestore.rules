@@ -139,7 +139,18 @@ service cloud.firestore {
     }
 
     match /invitations/{invitationId} {
-      allow read: if isMember(resource.data.familyId);
+      // `get` (un doc por id) vs. `list` (query) se dejan separados a
+      // propósito: quien tiene el enlace exacto de una invitación
+      // (el "código" de invitación ES el id del doc, ver comentario
+      // en `InvitationRecord`) todavía no es miembro de la familia —
+      // por diseño, ver `/join/[id]/page.tsx` (M8-P1-b, pull-sync) —
+      // así que necesita poder leer ESE doc concreto para canjearlo.
+      // `list` sigue exigiendo membresía: sin esto, cualquier usuario
+      // autenticado podría enumerar las invitaciones de una familia
+      // ajena con un query `where("familyId","==",...)` sin conocer
+      // ningún enlace real.
+      allow get: if isSignedIn();
+      allow list: if isMember(resource.data.familyId);
       allow create: if isOwner(request.resource.data.familyId);
       // Marcar como usada: cualquier usuario autenticado que la esté
       // canjeando (el cliente ya valida unicidad/expiración; el server

@@ -37,6 +37,24 @@ Ver `docs/DATA_MODEL.md` (`SyncEnvelope`). Cada entidad local tiene
 - **Indicaciones/tratamientos**: nunca last-write-wins silencioso — el
   historial de versiones se conserva para trazabilidad médica.
 
+**Estado real de implementación (M8-P1-b, verificado con Dexie real
+contra un SDK de Firestore mockeado — no queda emulador disponible en
+este entorno, ver "Bloqueos externos" en `docs/PROGRESS.md`):**
+`src/sync/pull-sync.ts` implementa un last-write-wins por `version`
+(el mismo campo de optimistic concurrency que ya usa
+`create-repository.ts`), con una protección explícita para no pisar
+en silencio un cambio local sin sincronizar: si `syncQueue` tiene una
+entrada pendiente para ese id, el snapshot remoto se guarda en un
+buffer en memoria (`deferredRemote`) en vez de aplicarse, y se
+reintenta después de cada barrido de push
+(`reconcileDeferredPulls()`, llamado desde `SyncManager`). Esto cierra
+el caso más común (ediciones en dispositivos distintos, sin overlap
+real) de forma segura. Lo que **todavía no existe** es una UI de
+resolución manual para el caso raro mencionado arriba — dos
+dispositivos editando el MISMO evento médico casi al mismo tiempo hoy
+se resuelve por versión más alta, no por "conservar ambas y preguntar"
+— sigue como ítem de backlog (ver `docs/RISKS.md`).
+
 ## Repositorios
 
 La UI nunca llama a Dexie directamente: pasa por repositorios en
@@ -66,22 +84,36 @@ sincronizado salvo cuando decide mostrarlo.
 - `src/sync/queue-repository.ts` — CRUD de la tabla `syncQueue`.
 - `src/sync/backoff.ts` — backoff exponencial puro (base 2s, techo 5min).
 - `src/sync/transport.ts` — interfaz `SyncTransport` +
-  `localOnlyTransport` (activo, sin backend) y `firestoreTransport`
-  (placeholder — **no implementado todavía**, ver bloqueo externo en
-  `docs/PROGRESS.md`). `isSyncAvailable()` es `false` hasta que
-  `firestoreTransport` tenga una implementación real.
+  `localOnlyTransport` (activo sin backend) y `firestoreTransport`
+  (**push real, implementado y verificado en vivo contra el proyecto
+  Firebase real** — M8-P1-b, ver `docs/PROGRESS.md`).
+  `isSyncAvailable()` requiere Firebase configurado Y una sesión de
+  Firebase Auth real (no basta con tener las credenciales).
+- `src/sync/pull-sync.ts` — la mitad "pull" (Firestore→Dexie):
+  listeners `onSnapshot` por colección de dominio filtrados por
+  `familyId`, para todas las familias que el dispositivo ya conoce
+  localmente; merge por `version`; protección de ediciones locales sin
+  sincronizar (ver "Política de conflictos" arriba).
+  `bootstrapMissingFamilies()` y el fallback de `pullRecordOnce()` en
+  `/join/[id]` cierran el caso de un dispositivo genuinamente nuevo
+  uniéndose a una familia que todavía no conoce.
 - `src/sync/process-queue.ts` — drena la cola respetando backoff;
   no-op mientras `isSyncAvailable()` sea `false` (no marca nada como
   error por falta de backend).
 - `src/components/pwa/sync-manager.tsx` + `src/hooks/use-online-status.ts`
-  — dispara un barrido de la cola al reconectar.
+  — dispara un barrido de la cola al reconectar Y cada 20s mientras
+  esté online (bug real corregido, ver `docs/RISKS.md`); arranca/
+  reinicia `pull-sync` cuando cambia la lista local de familias.
 - Escenarios de `docs/OFFLINE_SYNC.md` cubiertos por test: crear
   offline→pending en cola (`family-repository.test.ts`), sync exitoso,
   error de red con backoff respetado, fallo permanente sin reintentos
-  infinitos (`sync-queue.test.ts`). **Pendientes hasta que exista
-  `firestoreTransport` real**: conflicto multi-dispositivo y token
-  expirado — no se pueden probar de verdad contra un transport que no
-  habla con ningún backend.
+  infinitos (`sync-queue.test.ts`), push real contra Firestore mockeado
+  (`firestore-transport.test.ts`), pull real contra Firestore mockeado
+  incluyendo la protección de ediciones en vuelo (`pull-sync.test.ts`).
+  **Pendiente**: probar las reglas de Firestore contra el Emulator real
+  (`tests/security/firestore.rules.test.ts`, bloqueado por falta de
+  Java en este entorno) y una UI de resolución manual de conflictos
+  para edición simultánea del mismo evento médico.
 
 ## Qué NO hace el Service Worker
 

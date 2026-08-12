@@ -63,3 +63,23 @@ export async function countPending(): Promise<number> {
     .anyOf("pending", "failed", "in_flight")
     .count();
 }
+
+/**
+ * ¿Hay un cambio local sin sincronizar para este registro? Usado por
+ * `src/sync/pull-sync.ts` para no pisar una edición local en vuelo con
+ * un snapshot remoto más viejo. Cualquier presencia en `syncQueue` ya
+ * significa "no sincronizado todavía" (una entrada se borra al
+ * confirmarse el push, ver `markSynced`), así que no hace falta
+ * filtrar por `status`.
+ */
+export async function hasPendingEntry(
+  entityTable: string,
+  entityId: string,
+): Promise<boolean> {
+  const count = await getDb()
+    .syncQueue.where("entityTable")
+    .equals(entityTable)
+    .filter((entry) => entry.entityId === entityId)
+    .count();
+  return count > 0;
+}

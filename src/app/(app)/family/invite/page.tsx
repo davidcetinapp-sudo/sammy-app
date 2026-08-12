@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { usePrimaryBaby } from "@/features/baby/use-primary-baby";
 import { useAuth } from "@/features/auth/auth-context";
 import { createInvitation } from "@/db/repositories/invitation-repository";
+import { getFamily } from "@/db/repositories/family-repository";
 import { logAuditEvent } from "@/db/repositories/audit-repository";
 import {
   PERMISSION_AREAS,
@@ -44,8 +45,14 @@ export default function InviteCaregiverPage() {
     setPending(true);
     setError(null);
     try {
+      const family = await getFamily(baby.familyId);
       const invitation = await createInvitation(
-        { familyId: baby.familyId, role, permissions },
+        {
+          familyId: baby.familyId,
+          familyName: family?.name ?? "tu familia",
+          role,
+          permissions,
+        },
         session.uid,
       );
       await logAuditEvent(

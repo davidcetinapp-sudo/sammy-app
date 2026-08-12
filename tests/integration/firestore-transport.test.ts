@@ -202,4 +202,64 @@ describe("firestoreTransport", () => {
     expect(unavailable.ok).toBe(false);
     if (!unavailable.ok) expect(unavailable.retryable).toBe(true);
   });
+
+  // Bug real encontrado en verificación en vivo (M8-P1-b): setDoc()
+  // rechaza CUALQUIER campo `undefined` de forma síncrona, algo
+  // perfectamente válido en el resto del dominio (campos opcionales
+  // sin usar). Rompía cada sync real hasta corregirlo.
+  it("strips undefined fields (including nested) before calling setDoc, since Firestore rejects them", async () => {
+    const { firestoreTransport } = await import("@/sync/transport");
+    const family = await createFamily("Familia Test", "user_1");
+    await getDb().families.update(family.id, {
+      // Simula un campo opcional presente-pero-vacío, como pasaría de
+      // verdad con un TreatmentRecord.dueDate o CaregiverRecord.displayName.
+      // @ts-expect-error -- forzamos un campo extra con undefined a propósito
+      extra: undefined,
+    });
+
+    const entry: SyncQueueEntry = {
+      id: "q7",
+      entityTable: "families",
+      entityId: family.id,
+      operation: "create",
+      payload: family,
+      enqueuedAt: new Date().toISOString(),
+      attempts: 0,
+      status: "pending",
+    };
+
+    const result = await firestoreTransport.push(entry);
+
+    expect(result).toEqual({ ok: true });
+    const written = setDocMock.mock.calls[0]![1] as Record<string, unknown>;
+    expect("extra" in written).toBe(false);
+    expect(written.name).toBe("Familia Test");
+  });
+
+  // Bug real encontrado en vivo: auditEvents no tiene `allow create`
+  // en las reglas (de solo lectura del lado del cliente, a propósito
+  // — integridad del log) — sin este corte, cada intento fallaba para
+  // siempre con "Missing or insufficient permissions".
+  it("never attempts to sync auditEvents — client-read-only by design", async () => {
+    const { firestoreTransport } = await import("@/sync/transport");
+    const entry: SyncQueueEntry = {
+      id: "q8",
+      entityTable: "auditEvents",
+      entityId: "audit_1",
+      operation: "create",
+      payload: { id: "audit_1", action: "algo" },
+      enqueuedAt: new Date().toISOString(),
+      attempts: 0,
+      status: "pending",
+    };
+
+    const result = await firestoreTransport.push(entry);
+
+    expect(result).toEqual({
+      ok: false,
+      retryable: false,
+      error: "client_read_only_by_design",
+    });
+    expect(setDocMock).not.toHaveBeenCalled();
+  });
 });

@@ -54,8 +54,28 @@ export const localOnlyTransport: SyncTransport = {
  * payload de la cola tal cual — mejor sincronizar lo que hay que
  * perder la entrada silenciosamente.
  */
+// `auditEvents` es de solo lectura del lado del cliente A PROPÓSITO
+// (ver el bloque de esa colección en `firebase/firestore.rules`, sin
+// `allow create`) — la integridad de un log de auditoría exige que
+// nadie que no sea el propio backend pueda escribirlo. El repositorio
+// local sigue llevando el registro (para mostrarlo en la app), pero
+// nunca debe intentar empujarlo a Firestore — confirmado en vivo que
+// sin este corte, cada intento fallaba con "Missing or insufficient
+// permissions" para siempre (no reintentable, así que no es solo
+// ruido en consola: se queda "failed" en la cola correctamente, no
+// silenciado).
+const CLIENT_READ_ONLY_TABLES = new Set(["auditEvents"]);
+
 export const firestoreTransport: SyncTransport = {
   async push(entry: SyncQueueEntry): Promise<SyncPushResult> {
+    if (CLIENT_READ_ONLY_TABLES.has(entry.entityTable)) {
+      return {
+        ok: false,
+        retryable: false,
+        error: "client_read_only_by_design",
+      };
+    }
+
     const db = getFirestoreOrNull();
     const auth = getFirebaseAuthOrNull();
     if (!db || !auth?.currentUser) {
@@ -92,7 +112,14 @@ export const firestoreTransport: SyncTransport = {
         : entry.entityId;
 
     try {
-      await setDoc(doc(db, entry.entityTable, docId), record);
+      // Confirmado en vivo: `setDoc()` rechaza CUALQUIER campo con
+      // valor `undefined` de forma síncrona ("Unsupported field
+      // value: undefined"), antes de siquiera intentar la red — un
+      // `TreatmentRecord.dueDate` opcional sin usar, por ejemplo, ya
+      // rompía cada sync. `undefined` es perfectamente válido en el
+      // dominio (Dexie lo guarda sin problema); se omite el campo por
+      // completo al escribir a Firestore en vez de forzar un valor.
+      await setDoc(doc(db, entry.entityTable, docId), stripUndefinedFields(record));
       return { ok: true };
     } catch (error) {
       return {
@@ -103,6 +130,21 @@ export const firestoreTransport: SyncTransport = {
     }
   },
 };
+
+function stripUndefinedFields(value: Record<string, unknown>): Record<string, unknown> {
+  const result: Record<string, unknown> = {};
+  for (const [key, entry] of Object.entries(value)) {
+    if (entry === undefined) continue;
+    result[key] =
+      entry &&
+      typeof entry === "object" &&
+      !Array.isArray(entry) &&
+      !(entry instanceof Date)
+        ? stripUndefinedFields(entry as Record<string, unknown>)
+        : entry;
+  }
+  return result;
+}
 
 const NON_RETRYABLE_CODES = new Set([
   "permission-denied",

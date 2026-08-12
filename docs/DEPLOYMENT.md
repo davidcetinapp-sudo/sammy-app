@@ -14,15 +14,15 @@ publicar la app en un dominio real.
 
 ## 1. Firebase (opcional — sync multi-dispositivo real)
 
-**Estado real (verificado en vivo):** la conectividad del proyecto,
-Firebase Auth (login/signup real) y `firestoreTransport` (sync
-"push": local→Firestore) ya están implementados y confirmados
-funcionando contra un proyecto real. **Lo único que falta es este
-paso 3 (desplegar las reglas)** — el Admin SDK que usa el resto de la
-app no tiene permisos para hacerlo por sí mismo (deploy de reglas
-necesita permisos de proyecto más amplios que leer/escribir datos).
-Sin las reglas desplegadas, Firestore queda en modo producción con
-"denegar todo" por defecto — seguro, pero nada se sincroniza todavía.
+**Estado real (verificado en vivo, extremo a extremo):** la
+conectividad del proyecto, Firebase Auth (login/signup real),
+`firestoreTransport` (sync "push": local→Firestore) y las reglas de
+Firestore ya están implementados, DESPLEGADOS y confirmados
+funcionando contra un proyecto real — un signup + onboarding de
+prueba real dejó `families`/`babies`/`caregivers` de verdad en
+Firestore, y una lectura/escritura sin autenticar fue correctamente
+rechazada. Lo único que queda pendiente es **Storage** (paso 4, más
+abajo) — opcional, requiere plan de pago.
 
 1. Crea un proyecto en [Firebase Console](https://console.firebase.google.com).
 2. **Authentication** → habilita **Correo/Contraseña**. Sin esto, la
@@ -30,23 +30,28 @@ Sin las reglas desplegadas, Firestore queda en modo producción con
    pantalla `/login` que ya existe en el código no podrá autenticar a
    nadie.
 3. **Firestore Database** → créala en modo producción (reglas
-   restrictivas por defecto). Despliega las reglas del repo — **este
-   es el único paso pendiente**, un solo bloque de comandos:
+   restrictivas por defecto). Despliega las reglas del repo — nota:
+   el Admin SDK que usa el resto de la app NO puede hacer este paso
+   por sí mismo (deploy de reglas necesita permisos de proyecto más
+   amplios que leer/escribir datos), así que es el único paso que
+   debes correr tú mismo, con tu propia sesión:
    ```bash
    npx firebase login
    npx firebase use --add   # selecciona tu proyecto
-   npx firebase deploy --only firestore:rules,firestore:indexes,storage
+   npx firebase deploy --only firestore:rules,firestore:indexes
    ```
-   Las reglas de `firebase/firestore.rules` y `firebase/storage.rules`
-   están escritas, razonadas (ver `docs/DECISIONS.md`) y su sintaxis
-   ya se probó indirectamente al confirmar que el proyecto acepta
-   conexiones reales — pero nunca se desplegaron ni se corrieron
-   contra el emulador (Java no disponible en este entorno). Revísalas
-   una vez con el emulador si puedes (`npx firebase emulators:start`)
-   antes de confiar en ellas en producción con datos reales.
+   Las reglas de `firebase/firestore.rules` están escritas, razonadas
+   (ver `docs/DECISIONS.md`) y ya verificadas en vivo contra el
+   proyecto real (no solo el emulador, que sigue sin poder correr aquí
+   por falta de Java) — confirmado que rechazan correctamente
+   cualquier acceso sin autenticar.
 4. **Storage** → requiere el plan Blaze (pago por uso) habilitado.
    Sin esto, SAMMY sigue guardando documentos localmente
-   (`LocalFileProvider`) sin ningún cambio de código.
+   (`LocalFileProvider`) sin ningún cambio de código. Si activas
+   Storage más adelante, despliega también sus reglas:
+   ```bash
+   npx firebase deploy --only storage
+   ```
 5. **Project Settings → General → Tus apps → Web app** → copia la
    config y complétala en `.env.local` (y en las variables de entorno
    del hosting, paso 3 más abajo):

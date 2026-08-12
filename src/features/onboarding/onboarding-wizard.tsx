@@ -81,6 +81,27 @@ export function OnboardingWizard() {
         `Familia de ${data.babyName.trim()}`,
         session.uid,
       );
+      // Quien crea la familia es su Owner (sección 40 del master doc)
+      // — sin esto, /family no tendría ningún CaregiverRecord real
+      // hasta la primera invitación. Se crea ANTES que el bebé a
+      // propósito (bug real encontrado en verificación en vivo de
+      // M8-P1-b): `firebase/firestore.rules` exige que exista un
+      // CaregiverRecord del usuario para poder crear un `babies/*`
+      // (`isMember(...)`) — la cola de sync procesa en el orden en que
+      // se encolan las entradas, así que si el bebé se creaba primero,
+      // su sync a Firestore llegaba a fallar con permission-denied
+      // (no reintentable) antes de que el caregiver existiera del lado
+      // del servidor, y se quedaba atascado para siempre.
+      const caregiver = await createCaregiver(
+        {
+          familyId: family.id,
+          userId: session.uid,
+          displayName: session.displayName ?? undefined,
+          role: "owner",
+          permissions: defaultPermissionsForRole("owner"),
+        },
+        session.uid,
+      );
       await createBaby(
         {
           familyId: family.id,
@@ -89,19 +110,6 @@ export function OnboardingWizard() {
           birthDate: data.stage !== "prenatal" ? data.birthDate : undefined,
           dueDate: data.stage === "prenatal" ? data.dueDate : undefined,
           timezone: data.timezone,
-        },
-        session.uid,
-      );
-      // Quien crea la familia es su Owner (sección 40 del master doc)
-      // — sin esto, /family no tendría ningún CaregiverRecord real
-      // hasta la primera invitación.
-      const caregiver = await createCaregiver(
-        {
-          familyId: family.id,
-          userId: session.uid,
-          displayName: session.displayName ?? undefined,
-          role: "owner",
-          permissions: defaultPermissionsForRole("owner"),
         },
         session.uid,
       );

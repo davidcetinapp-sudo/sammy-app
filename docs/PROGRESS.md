@@ -27,20 +27,22 @@ decida invertir en sync bidireccional real.
 
 ## Pendientes P1
 
-El usuario proveyó credenciales reales (Gemini, Firebase, VAPID) y
-referencias visuales para las mascotas faltantes — ver "Backlog de
-credenciales reales (cerrado)" abajo para el detalle completo de lo
-que se desbloqueó y verificó en vivo. Quedan:
+El usuario proveyó credenciales reales (Gemini, Firebase, VAPID),
+referencias visuales para las mascotas faltantes, y desplegó las
+reglas de Firestore/Storage él mismo (`firebase login` +
+`firebase deploy`) — ver "Backlog de credenciales reales (cerrado)"
+abajo para el detalle completo, incluyendo la verificación end-to-end
+real de sync (push) contra el proyecto ya en producción. Quedan:
 
 - [ ] M7-P1-a — Push remoto real: las claves VAPID ya están en `.env.local`, pero falta implementar el servidor que efectivamente envía la notificación usándolas (las claves solas no bastan) — trabajo de código pendiente, no un bloqueo externo
-- [ ] M8-P1-b — **Mitad pendiente**: `firestoreTransport` (push local→Firestore) y Firebase Auth real ya están implementados y verificados en vivo (ver abajo). Falta la mitad "pull" — listeners `onSnapshot` escribiendo cambios remotos a Dexie — sin eso, un segundo dispositivo nunca recibe lo que el primero sincronizó. Diseño de conflictos/merge todavía no existe, es trabajo nuevo, no solo "conectar credenciales"
+- [ ] M8-P1-b — **Mitad pendiente**: la mitad "push" (local→Firestore) está implementada, verificada en vivo de punta a punta contra el proyecto real (familia+bebé+cuidador confirmados en Firestore), y corrigió 4 bugs reales en el proceso (ver abajo). Falta la mitad "pull" — listeners `onSnapshot` escribiendo cambios remotos a Dexie — sin eso, un segundo dispositivo nunca recibe lo que el primero sincronizó. Diseño de conflictos/merge todavía no existe, es trabajo nuevo, no solo "conectar credenciales"
 - [ ] M9-P1-a — Modelo real de clasificación de llanto — hoy `CryDetectionProvider` solo tiene el mock (permiso de micrófono real, sin análisis de audio); sección 36 exige explícitamente no simular que funciona en producción, así que se deja como experimental hasta que exista un modelo viable
-- [ ] M11-P1-b — Reglas de Firestore/Storage escritas y razonadas, **verificadas contra la sintaxis real del proyecto** (ver abajo) pero el despliegue real (`firebase deploy --only firestore:rules,storage`) quedó bloqueado: el service account del Admin SDK no tiene permisos IAM suficientes (`serviceusage.googleapis.com` denegado) para que `firebase-tools` opere sin login interactivo. El usuario debe correr `firebase login` una vez y desplegar él mismo (un solo comando) — ver `docs/DEPLOYMENT.md`. Java sigue sin estar disponible para el emulador, pero eso ya no es la única vía: el proyecto real ya está confirmado vivo y alcanzable
 
 ## Pendientes P2
 
 - [ ] Gap residual de M11-P1-a (ver "Terminadas"): servir el documento REAL ya cacheado en una recarga offline (en vez de caer al fallback `/offline`, que sí siempre funciona) sigue siendo intermitente en el entorno de pruebas local (Playwright + Chromium en Windows) — causa exacta no identificada pese a instrumentación directa dentro del propio Service Worker. No bloquea nada (el usuario nunca ve un error roto, en el peor caso ve la pantalla de "Sin conexión" en vez del contenido exacto que ya había visitado) pero queda documentado para retomar si aparece una forma de depurar el Service Worker con más profundidad
 - [ ] Sync "pull" real (listeners `onSnapshot` → Dexie, con política de conflictos) — ver M8-P1-b arriba, es la pieza que falta para sync multi-dispositivo de verdad, no solo respaldo en la nube
+- [ ] Reglas verificadas contra el Firebase Emulator local (Java no disponible en este entorno) — ya no es crítico: las reglas están verificadas contra el proyecto real en producción (ver abajo), pero correrlas también contra el emulador daría una red de seguridad adicional antes de cambios futuros a `firestore.rules`
 
 ## Terminadas
 
@@ -224,18 +226,22 @@ Todo lo siguiente se verificó EN VIVO, no solo "compila":
       cuando exista una pantalla de logros (`achievements` ya tiene tabla
       en el schema pero sin UI) o un saludo específico de modo noche —
       no se inventó una pantalla nueva solo para usarlas
-- [x] **Firebase — conectividad real (M11-P1-b, parcial)** — Admin
-      SDK verificado con un write+read+delete real contra Firestore y una
-      consulta real a Auth (proyecto `sammy-app-13a32`, antes vacío).
-      Confirma que las credenciales son válidas y el proyecto está vivo.
-      **El despliegue de `firestore.rules`/`storage.rules` quedó
-      bloqueado**: el service account del Admin SDK no tiene permisos IAM
-      para `serviceusage.googleapis.com` (necesarios para que
-      `firebase-tools` opere), así que `firebase deploy` falla con 403 —
-      el usuario debe correr `firebase login` (interactivo, una vez) y
-      desplegar él mismo. Mientras tanto, el proyecto sigue en modo
-      producción con reglas por defecto denegar-todo — comportamiento
-      seguro, no un error
+- [x] **Firebase — reglas desplegadas y verificadas en el proyecto
+      real (M11-P1-b, cerrado)** — Admin SDK verificado con un
+      write+read+delete real contra Firestore y una consulta real a
+      Auth (proyecto `sammy-app-13a32`). El primer intento de
+      despliegue automático falló (403, el service account del Admin
+      SDK no tiene permisos IAM para `serviceusage.googleapis.com`,
+      necesarios para que `firebase-tools` opere sin login
+      interactivo) — el usuario corrió `firebase login` +
+      `firebase deploy --only firestore:rules` él mismo. **Verificado
+      en vivo con el SDK de cliente (no Admin, que ignora las
+      reglas)**: una lectura y una escritura sin autenticar contra
+      `families` fueron correctamente rechazadas con
+      `permission-denied` — confirma que las reglas de verdad están
+      protegiendo el proyecto, no solo "se subieron". `storage.rules`
+      no se desplegó (bucket de Storage nunca activado — requiere plan
+      Blaze, sigue siendo opcional, ver `docs/DEPLOYMENT.md`)
 - [x] **Firebase Auth real (M8-P1-b, mitad)** — `AuthProvider` ya
       soportaba Firebase Auth automáticamente al detectar configuración
       (`isFirebaseConfigured()`), pero no había ninguna pantalla de
@@ -248,8 +254,9 @@ Todo lo siguiente se verificó EN VIVO, no solo "compila":
       punta con un script real**: signup creó un usuario real de Firebase
       Auth (confirmado y limpiado después vía Admin SDK), redirigió a
       onboarding, completó el perfil, aterrizó en `/today`
-- [x] **`firestoreTransport` real — mitad "push" (M8-P1-b, mitad)**
-      — `src/sync/transport.ts` reemplazado: escribe cada entrada de la
+- [x] **`firestoreTransport` real — mitad "push", verificada de punta
+      a punta con datos reales en Firestore (M8-P1-b, mitad)** —
+      `src/sync/transport.ts` reemplazado: escribe cada entrada de la
       cola a Firestore (`collection(entityTable).doc(entityId)`, con el
       caso especial `{familyId}_{userId}` para `caregivers` que las
       reglas exigen), releyendo el registro completo de Dexie para
@@ -257,13 +264,42 @@ Todo lo siguiente se verificó EN VIVO, no solo "compila":
       vs. permanentes por código. **Alcance explícito: esto es solo
       PUSH** (local→Firestore) — no hay listeners `onSnapshot` escribiendo
       cambios remotos de vuelta a Dexie, así que un segundo dispositivo
-      todavía no recibe nada (ver Pendientes P1/P2). Verificado en vivo:
-      el intento de sync tras el signup de prueba llegó hasta Firestore y
-      fue correctamente rechazado por las reglas por defecto (deny-all,
-      ya que no están desplegadas) — comportamiento esperado y seguro, no
-      un fallo del código. Tests: 6 integration (mock completo del SDK,
-      incluye el caso especial de `caregivers` y la clasificación de
-      errores retryable/permanente)
+      todavía no recibe nada (ver Pendientes P1/P2).
+
+      **Verificación en vivo, ya con las reglas desplegadas**: un
+          signup + onboarding de prueba real confirmó `families`, `babies`
+          y `caregivers` aterrizando en Firestore de verdad (revisado y
+          limpiado vía Admin SDK). Llegar hasta ahí encontró y corrigió 4
+          bugs reales encadenados, cada uno solo visible al probar contra
+          el proyecto real, no contra mocks:
+          1. `SyncManager` (`src/components/pwa/sync-manager.tsx`) solo
+             disparaba `processSyncQueue()` cuando `isOnline` CAMBIABA
+             (offline→online) — una sesión que arranca y se queda online
+             (el caso normal) nunca reintentaba después del primer barrido
+             (con la cola casi vacía en ese momento). Se agregó un
+             intervalo de 20s mientras esté online, además del barrido al
+             reconectar.
+          2. `setDoc()` de Firestore rechaza CUALQUIER campo con valor
+             `undefined` de forma síncrona, antes de tocar la red — muy
+             común en el dominio (campos opcionales sin usar, ej.
+             `CaregiverRecord.displayName`). `stripUndefinedFields()`
+             nuevo en `transport.ts` los omite antes de escribir.
+          3. `auditEvents` no tiene `allow create` en `firestore.rules` a
+             propósito (integridad del log exige que el cliente nunca
+             pueda escribirlo) — el transport intentaba sincronizarlo
+             igual y fallaba para siempre. Ahora se excluye explícitamente
+             (`CLIENT_READ_ONLY_TABLES`), documentado como diseño, no como
+             bug de las reglas.
+          4. El onboarding creaba el `BabyRecord` ANTES que el
+             `CaregiverRecord` del Owner, pero la regla de `babies` exige
+             `isMember(familyId)` (que depende de que el caregiver ya
+             exista) — reordenado en `onboarding-wizard.tsx` (familia →
+             cuidador → bebé).
+
+          Tests: 8 integration en total (`firestore-transport.test.ts`,
+          incluye el caso `caregivers`, clasificación de errores, y los
+          dos bugs nuevos de esta verificación)
+
 - [x] **Aislamiento del E2E** — con `.env.local` real presente,
       `next build && next start` (lo que usa el E2E) heredaba Firebase Y
       Gemini reales, rompiendo el determinismo de la suite entera
@@ -284,14 +320,14 @@ dev`/`build` normales
   (`docs/OFFLINE_SYNC.md`). Sin esto, "sync multi-dispositivo" sigue
   sin ser cierto del todo — hoy es "respaldo en la nube de un solo
   sentido". No bloquea nada más.
-- **Despliegue de reglas Firestore/Storage**: escritas, razonadas, y
-  ahora verificadas contra el PROYECTO REAL en cuanto a conectividad
-  — pero el `firebase deploy` en sí quedó bloqueado por permisos IAM
-  insuficientes del service account (ver arriba). El usuario debe
-  correr `firebase login` + `firebase deploy --only firestore:rules,storage`
-  él mismo (un solo comando, guía en `docs/DEPLOYMENT.md`). Java para
-  el emulador local sigue sin estar disponible, pero ya no es la única
-  vía de verificación — el proyecto real existe y es alcanzable.
+- **Reglas de Storage**: `firestore.rules` ya está desplegado y
+  verificado en producción (ver "Backlog de credenciales reales"). El
+  bucket de Cloud Storage nunca se activó (requiere plan Blaze, pago
+  por uso) — decisión de costo del usuario, `storage.rules` queda
+  listo para desplegar en cuanto exista el bucket. Java para el
+  emulador local sigue sin estar disponible, pero ya no es crítico: las
+  reglas están verificadas contra el proyecto real, no solo el
+  emulador.
 - **Modelo real de detección de llanto**: no hay un clasificador
   on-device integrado (requeriría elegir/descargar/licenciar un
   modelo — decisión del usuario). `CryDetectionProvider` mock cubre
@@ -337,6 +373,23 @@ corrigió) que `.env.local` real se filtraba al build de pruebas E2E
 (Firebase Y Gemini reales, no solo Firebase) — `playwright.config.ts`
 ahora aísla el proceso de pruebas de ambos sin afectar `dev`/`build`
 normales.
+
+`npm run quality -- --e2e` — PASS — 2026-08-12 (post-despliegue de
+reglas): format, lint, typecheck, 187 unit + 47 integración, 85/88 E2E
+directos + 3 skip documentado, build con 50 rutas. El usuario desplegó
+`firestore.rules` al proyecto real (`firebase login` +
+`firebase deploy --only firestore:rules`) — esta corrida cierra la
+verificación end-to-end completa de `firestoreTransport`: un
+signup+onboarding de prueba real confirmó `families`/`babies`/
+`caregivers` aterrizando de verdad en Firestore, y una lectura/
+escritura sin autenticar fue correctamente rechazada, confirmando que
+las reglas protegen el proyecto de verdad. Encontró y corrigió 4 bugs
+reales encadenados en el camino (ver "Backlog de credenciales reales"
+arriba): el disparador de sync no se repetía en una sesión siempre
+online, `setDoc()` rechaza campos `undefined`, `auditEvents` intentaba
+sincronizar cuando las reglas lo prohíben a propósito, y el onboarding
+creaba el bebé antes que el cuidador dueño violando la dependencia que
+las reglas exigen.
 
 ---
 

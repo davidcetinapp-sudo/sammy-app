@@ -13,6 +13,7 @@ import { getDb } from "@/db/client";
 import { getFirestoreOrNull } from "@/lib/firebase/client";
 import { listFamilies, getFamily } from "@/db/repositories/family-repository";
 import { listCaregiversForUser } from "@/db/repositories/caregiver-repository";
+import { createConflict } from "@/db/repositories/conflict-repository";
 import { hasPendingEntry } from "@/sync/queue-repository";
 
 /**
@@ -33,12 +34,18 @@ import { hasPendingEntry } from "@/sync/queue-repository";
  *    aplicarse, y se reintenta después de cada barrido de push
  *    (`reconcileDeferredPulls`, llamado desde `SyncManager`). Esto
  *    evita perder una actualización remota que llegó mientras había
- *    una edición local en vuelo, sin necesitar una UI de resolución
- *    de conflictos todavía (pendiente para edición simultánea del
- *    mismo evento médico — ver docs/RISKS.md).
- *  - Nunca vuelve a encolar en `syncQueue` — este módulo solo escribe
- *    en Dexie, jamás llama a `enqueue()` (evita el rebote infinito
- *    pull→push→pull).
+ *    una edición local en vuelo.
+ *  - Edición simultánea real (misma `version` de origen, contenido
+ *    distinto): `reconcileDeferredPulls`/`applyDeferredRemoteRecord`
+ *    ya no la resuelve en silencio — la registra en `syncConflicts`
+ *    (`src/db/repositories/conflict-repository.ts`) y marca el
+ *    registro local como `syncStatus: "conflict"` hasta que el usuario
+ *    elija cuál versión conservar (`src/app/(app)/sync/conflicts`,
+ *    `ConflictBanner`). Cierra el gap documentado en `docs/RISKS.md`.
+ *  - Nunca vuelve a encolar en `syncQueue` desde el camino de lectura
+ *    — solo `resolveConflict()` lo hace, explícitamente, cuando el
+ *    usuario elige "usar la otra versión" (evita el rebote infinito
+ *    pull→push→pull para el resto de los casos).
  */
 
 /**
@@ -191,13 +198,92 @@ async function handleRemoteChange(
  * Reintenta los snapshots remotos guardados en `deferredRemote`.
  * Debe llamarse después de cada barrido de la cola de push
  * (`processSyncQueue`) — `src/components/pwa/sync-manager.tsx`.
+ *
+ * A diferencia de `handleRemoteChange` (que solo difiere cuando hay un
+ * cambio local en vuelo), este es el único punto donde puede haber un
+ * conflicto REAL que resolver: para llegar aquí, hubo una edición
+ * local sin sincronizar exactamente cuando llegó este snapshot remoto,
+ * y ya terminó de subir (`hasPendingEntry` es `false`). Si terminó
+ * subiendo con la MISMA `version` que trae el snapshot remoto, los dos
+ * dispositivos partieron de la misma base y editaron a la vez — ver
+ * `applyDeferredRemoteRecord`.
  */
 export async function reconcileDeferredPulls(): Promise<void> {
   for (const [key, entry] of Array.from(deferredRemote.entries())) {
     if (await hasPendingEntry(entry.table, entry.id)) continue;
     deferredRemote.delete(key);
-    await applyRemoteRecord(entry.table, entry.id, entry.data);
+    await applyDeferredRemoteRecord(entry.table, entry.id, entry.data);
   }
+}
+
+/**
+ * Campos de "libro contable" del `SyncEnvelope` que pueden diferir de
+ * forma legítima entre el snapshot local recién empujado y el remoto
+ * en pugna sin que representen un conflicto de CONTENIDO real (ej.
+ * `updatedAt` casi nunca cae en el mismo milisegundo). Se excluyen de
+ * la comparación — comparar con esto incluido marcaría como
+ * "conflicto" prácticamente cualquier empate de `version`, incluso
+ * cuando ambos lados escribieron exactamente lo mismo (ej. un retry).
+ */
+const BOOKKEEPING_FIELDS = new Set(["updatedAt", "syncStatus", "deviceId"]);
+
+function stableStringify(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(stableStringify).join(",")}]`;
+  if (value && typeof value === "object") {
+    const entries = Object.entries(value as Record<string, unknown>)
+      .filter(([key]) => !BOOKKEEPING_FIELDS.has(key))
+      .sort(([a], [b]) => a.localeCompare(b));
+    return `{${entries.map(([key, val]) => `${key}:${stableStringify(val)}`).join(",")}}`;
+  }
+  return JSON.stringify(value);
+}
+
+/**
+ * Aplica un snapshot remoto diferido, distinguiendo tres casos por
+ * `version` (docs/OFFLINE_SYNC.md, "Política de conflictos"):
+ *  - remoto > local: el otro dispositivo avanzó de verdad después de
+ *    que el cambio local terminó de subir — secuencial, no simultáneo.
+ *    Se aplica normal.
+ *  - remoto < local: snapshot diferido ya viejo (el local volvió a
+ *    cambiar mientras tanto) — se ignora.
+ *  - remoto === local: ambos lados produjeron la MISMA versión desde
+ *    la misma base de forma independiente — la definición de "edición
+ *    simultánea". Si el contenido es idéntico (ej. un reintento), no
+ *    hay nada que resolver. Si difiere, es un conflicto real: se
+ *    conserva la versión local tal cual (no se pisa en silencio) y se
+ *    registra en `syncConflicts` para que el usuario elija — nunca se
+ *    descarta la versión del otro dispositivo, solo queda a la espera.
+ */
+async function applyDeferredRemoteRecord(
+  table: string,
+  id: string,
+  data: RemoteData,
+): Promise<void> {
+  const dexieTable = getDb().table<Record<string, unknown>>(table);
+  const local = (await dexieTable.get(id)) as
+    (Record<string, unknown> & { version?: number }) | undefined;
+  const remoteVersion = typeof data.version === "number" ? data.version : 0;
+  const localVersion = local?.version ?? -1;
+
+  if (!local || localVersion < remoteVersion) {
+    await dexieTable.put({ ...data, id, syncStatus: "synced" });
+    return;
+  }
+  if (localVersion > remoteVersion) {
+    return;
+  }
+
+  // localVersion === remoteVersion.
+  if (stableStringify(local) === stableStringify({ ...data, id })) return;
+
+  await createConflict({
+    entityTable: table,
+    entityId: id,
+    version: localVersion,
+    localSnapshot: local,
+    remoteSnapshot: { ...data, id },
+  });
+  await dexieTable.update(id, { syncStatus: "conflict" });
 }
 
 /**

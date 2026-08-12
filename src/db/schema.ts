@@ -432,3 +432,36 @@ export const SCHEMA_V6 = {
   caregivers: "id, familyId, userId, [familyId+userId], updatedAt, syncStatus",
   invitations: "id, familyId, usedAt, updatedAt, syncStatus",
 } as const;
+
+// ---------------------------------------------------------------------------
+// v7 — resolución de conflictos de sync (docs/OFFLINE_SYNC.md, "Política de
+// conflictos"). Cierra el gap que `src/sync/pull-sync.ts` dejó documentado
+// desde M8-P1-b: dos dispositivos editando el MISMO registro casi al mismo
+// tiempo (misma `version` de origen, contenido distinto) ya no pierde la
+// versión más vieja en silencio — se guarda para que el usuario elija.
+// ---------------------------------------------------------------------------
+
+/**
+ * Puramente local — NUNCA se sincroniza a Firestore (no tiene
+ * `SyncEnvelope`, no hay tabla `conflicts` en `firestore.rules`, y
+ * `pull-sync.ts`/`transport.ts` no la tocan). Es un aviso para ESTE
+ * dispositivo sobre un registro cuya versión remota entró en pugna con
+ * una edición local — resolverlo decide qué contenido gana, no algo
+ * que otro dispositivo necesite ver.
+ */
+export interface SyncConflictRecord {
+  id: string;
+  entityTable: string;
+  entityId: string;
+  /** `version` que ambos lados produjeron de forma independiente desde la misma base. */
+  version: number;
+  localSnapshot: Record<string, unknown>;
+  remoteSnapshot: Record<string, unknown>;
+  detectedAt: string;
+  resolvedAt?: string;
+  resolution?: "local" | "remote";
+}
+
+export const SCHEMA_V7 = {
+  syncConflicts: "id, entityTable, entityId, resolvedAt, detectedAt",
+} as const;

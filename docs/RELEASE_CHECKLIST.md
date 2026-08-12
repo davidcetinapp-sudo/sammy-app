@@ -19,7 +19,7 @@ verificó cada milestone. Actualizado al cerrar M12 — 2026-08-10.
 
 - [x] PWA installable (manifest + service worker, `tests/e2e/smoke.spec.ts`)
 - [x] offline create — registrar datos sin red funciona y persiste (`tests/e2e/offline.spec.ts`, M11)
-- [x] offline sync (reconciliación al reconectar) — `firestoreTransport` (push) y `pull-sync.ts` (pull) son reales, verificados en vivo/con Dexie real contra el proyecto Firebase del usuario (M8-P1-b, ver `docs/PROGRESS.md`); falta redeploy de un fix de reglas y una UI de resolución manual de conflictos para edición simultánea del mismo evento médico (Pendientes P1/P2)
+- [x] offline sync (reconciliación al reconectar) — `firestoreTransport` (push), `pull-sync.ts` (pull) y la resolución manual de conflictos (`/sync/conflicts`) son reales, verificados en vivo/con Dexie real contra el proyecto Firebase del usuario (M8-P1-b, ver `docs/PROGRESS.md`); falta solo el redeploy de un fix de reglas (Pendiente P1, acción del usuario)
 - [x] navegación dura sin red (recarga completa a una ruta ya visitada) — corregido en M11-P1-a; gap residual menor documentado en Pendientes P2 (`docs/RISKS.md`)
 
 ## Autenticación y familia

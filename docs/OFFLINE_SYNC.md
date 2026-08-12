@@ -49,11 +49,12 @@ buffer en memoria (`deferredRemote`) en vez de aplicarse, y se
 reintenta después de cada barrido de push
 (`reconcileDeferredPulls()`, llamado desde `SyncManager`). Esto cierra
 el caso más común (ediciones en dispositivos distintos, sin overlap
-real) de forma segura. Lo que **todavía no existe** es una UI de
-resolución manual para el caso raro mencionado arriba — dos
-dispositivos editando el MISMO evento médico casi al mismo tiempo hoy
-se resuelve por versión más alta, no por "conservar ambas y preguntar"
-— sigue como ítem de backlog (ver `docs/RISKS.md`).
+real) de forma segura. El caso raro mencionado arriba — dos
+dispositivos editando el MISMO evento médico casi al mismo tiempo —
+también está cerrado: si el empate de `version` trae contenido
+distinto de verdad (no un simple reintento), se registra como
+conflicto (`SyncConflictRecord`) y el usuario elige cuál versión
+conservar en `/sync/conflicts`, en vez de perder una en silencio.
 
 ## Repositorios
 
@@ -93,7 +94,11 @@ sincronizado salvo cuando decide mostrarlo.
   listeners `onSnapshot` por colección de dominio filtrados por
   `familyId`, para todas las familias que el dispositivo ya conoce
   localmente; merge por `version`; protección de ediciones locales sin
-  sincronizar (ver "Política de conflictos" arriba).
+  sincronizar (ver "Política de conflictos" arriba). Cuando el empate
+  de `version` sí representa una edición simultánea real (contenido
+  distinto, no un reintento), crea un `SyncConflictRecord`
+  (`src/db/repositories/conflict-repository.ts`) en vez de resolverlo
+  solo — `ConflictBanner` + `/sync/conflicts` es donde el usuario elige.
   `bootstrapMissingFamilies()` y el fallback de `pullRecordOnce()` en
   `/join/[id]` cierran el caso de un dispositivo genuinamente nuevo
   uniéndose a una familia que todavía no conoce.
@@ -109,11 +114,11 @@ sincronizado salvo cuando decide mostrarlo.
   error de red con backoff respetado, fallo permanente sin reintentos
   infinitos (`sync-queue.test.ts`), push real contra Firestore mockeado
   (`firestore-transport.test.ts`), pull real contra Firestore mockeado
-  incluyendo la protección de ediciones en vuelo (`pull-sync.test.ts`).
-  **Pendiente**: probar las reglas de Firestore contra el Emulator real
-  (`tests/security/firestore.rules.test.ts`, bloqueado por falta de
-  Java en este entorno) y una UI de resolución manual de conflictos
-  para edición simultánea del mismo evento médico.
+  incluyendo la protección de ediciones en vuelo y la detección de
+  conflictos reales (`pull-sync.test.ts`), resolución de conflictos
+  (`conflict-repository.test.ts`). **Pendiente**: probar las reglas de
+  Firestore contra el Emulator real (`tests/security/firestore.rules.test.ts`,
+  bloqueado por falta de Java en este entorno).
 
 ## Qué NO hace el Service Worker
 

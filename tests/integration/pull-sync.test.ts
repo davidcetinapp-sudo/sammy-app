@@ -204,6 +204,75 @@ describe("pull-sync", () => {
     handle.stop();
   });
 
+  it("flags a real conflict when local and remote independently produced the same version with different content", async () => {
+    const { startPullSync, reconcileDeferredPulls } = await import("@/sync/pull-sync");
+    const { updateFamily } = await import("@/db/repositories/family-repository");
+    const family = await createFamily("Nombre base", "user_1");
+    await getDb().syncQueue.clear(); // el create ya se sincronizó
+
+    const handle = startPullSync();
+    await flush();
+
+    // Edición local: version 1 → 2, todavía sin sincronizar.
+    const localUpdated = await updateFamily(family.id, { name: "Nombre local" });
+    expect(localUpdated.version).toBe(2);
+
+    // El otro dispositivo llegó a la MISMA version 2 desde la misma
+    // base (version 1), con contenido distinto — llega mientras el
+    // cambio local sigue pendiente, así que se difiere.
+    const listener = findFamilyDocListener();
+    listener.onNext(
+      fakeDocSnapshot(true, { ...family, name: "Nombre remoto", version: 2 }),
+    );
+    await flush();
+
+    // El cambio local termina de sincronizar...
+    await getDb().syncQueue.clear();
+    // ...y al reconciliar, el empate de version con contenido distinto
+    // se detecta como conflicto real — no se pisa nada en silencio.
+    await reconcileDeferredPulls();
+
+    const stillLocal = await getDb().families.get(family.id);
+    expect(stillLocal?.name).toBe("Nombre local");
+    expect(stillLocal?.syncStatus).toBe("conflict");
+
+    const conflicts = await getDb().syncConflicts.toArray();
+    expect(conflicts).toHaveLength(1);
+    expect(conflicts[0]).toMatchObject({
+      entityTable: "families",
+      entityId: family.id,
+      version: 2,
+    });
+    expect(conflicts[0]?.localSnapshot.name).toBe("Nombre local");
+    expect(conflicts[0]?.remoteSnapshot.name).toBe("Nombre remoto");
+
+    handle.stop();
+  });
+
+  it("does not flag a conflict when the tied version has identical content (e.g. a retried delivery)", async () => {
+    const { startPullSync, reconcileDeferredPulls } = await import("@/sync/pull-sync");
+    const { updateFamily } = await import("@/db/repositories/family-repository");
+    const family = await createFamily("Nombre base", "user_1");
+    await getDb().syncQueue.clear();
+
+    const handle = startPullSync();
+    await flush();
+
+    const localUpdated = await updateFamily(family.id, { name: "Nombre local" });
+
+    const listener = findFamilyDocListener();
+    listener.onNext(fakeDocSnapshot(true, { ...localUpdated }));
+    await flush();
+
+    await getDb().syncQueue.clear();
+    await reconcileDeferredPulls();
+
+    expect(await getDb().syncConflicts.toArray()).toHaveLength(0);
+    expect((await getDb().families.get(family.id))?.name).toBe("Nombre local");
+
+    handle.stop();
+  });
+
   it("ignores 'removed' doc changes on family-scoped collections (domain never hard-deletes)", async () => {
     const { startPullSync } = await import("@/sync/pull-sync");
     await createFamily("Familia", "user_1");

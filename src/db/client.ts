@@ -6,6 +6,7 @@ import {
   SCHEMA_V4,
   SCHEMA_V5,
   SCHEMA_V6,
+  SCHEMA_V7,
 } from "./schema";
 import type {
   BabyRecord,
@@ -35,6 +36,7 @@ import type {
   NotificationPreferenceRecord,
   CaregiverRecord,
   InvitationRecord,
+  SyncConflictRecord,
 } from "./schema";
 
 /**
@@ -71,6 +73,7 @@ export class SammyDatabase extends Dexie {
   notificationPreferences!: EntityTable<NotificationPreferenceRecord, "id">;
   caregivers!: EntityTable<CaregiverRecord, "id">;
   invitations!: EntityTable<InvitationRecord, "id">;
+  syncConflicts!: EntityTable<SyncConflictRecord, "id">;
 
   constructor(name = "sammy-db") {
     super(name);
@@ -80,6 +83,7 @@ export class SammyDatabase extends Dexie {
     this.version(4).stores(SCHEMA_V4);
     this.version(5).stores(SCHEMA_V5);
     this.version(6).stores(SCHEMA_V6);
+    this.version(7).stores(SCHEMA_V7);
   }
 }
 

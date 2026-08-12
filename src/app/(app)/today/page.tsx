@@ -91,7 +91,7 @@ export default function TodayPage() {
           ) : null}
         </div>
         <Image
-          src="/mascots/sammy-health.png"
+          src="/mascots/sammy-main.png"
           alt=""
           width={72}
           height={72}

@@ -122,3 +122,5 @@ una tarea que cierra milestone o antes de un release.
 <!-- quality-gate-run --> 2026-08-12T21:33:03.014Z | PASS | format:check:ok | lint:ok | typecheck:ok | test:ok | test:integration:ok | test:e2e:ok | build:ok
 
 <!-- quality-gate-run --> 2026-08-12T22:13:31.925Z | PASS | format:check:ok | lint:ok | typecheck:ok | test:ok | test:integration:ok | test:e2e:ok | build:ok
+
+<!-- quality-gate-run --> 2026-08-12T22:36:59.925Z | PASS | format:check:ok | lint:ok | typecheck:ok | test:ok | test:integration:ok | test:e2e:ok | build:ok

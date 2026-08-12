@@ -2,18 +2,22 @@
 
 import Link from "next/link";
 import Image from "next/image";
-import { ChevronRight, Settings as SettingsIcon, Users } from "lucide-react";
+import { ChevronRight, Settings as SettingsIcon, Sparkles, Users } from "lucide-react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { usePrimaryBaby } from "@/features/baby/use-primary-baby";
+import { useAuth } from "@/features/auth/auth-context";
+import { useCompanion } from "@/features/companion/use-companion";
 import { listCaregiversForFamily } from "@/db/repositories/caregiver-repository";
 import { formatAge } from "@/lib/age";
 
 export default function ProfilePage() {
   const baby = usePrimaryBaby();
+  const { session } = useAuth();
   const caregivers = useLiveQuery(
     async () => (baby ? listCaregiversForFamily(baby.familyId) : []),
     [baby?.familyId],
   );
+  const companion = useCompanion(baby?.id, baby?.familyId, session?.uid);
 
   return (
     <div className="flex flex-col gap-5">
@@ -72,12 +76,32 @@ export default function ProfilePage() {
         <ChevronRight className="text-text-secondary h-5 w-5 shrink-0" />
       </Link>
 
-      <section className="border-border bg-surface rounded-lg border border-dashed p-4">
-        <h2 className="text-text-primary text-base font-bold">Logros</h2>
-        <p className="text-text-secondary mt-1 text-sm">
-          El acompañante y la gamificación cosmética llegan junto con Calma (M9).
-        </p>
-      </section>
+      <Link
+        href="/companion"
+        className="bg-surface shadow-sammy flex items-center gap-4 rounded-lg p-4"
+      >
+        <Image
+          src="/mascots/sammy-main.png"
+          alt=""
+          width={48}
+          height={48}
+          className="rounded-2xl"
+        />
+        <div className="flex-1">
+          <h2 className="text-text-primary text-base font-bold">Tu compañero</h2>
+          <p className="text-text-secondary mt-0.5 text-sm">
+            {companion === undefined ? (
+              "Cargando…"
+            ) : (
+              <>
+                Nivel {companion.level.level} · {companion.unlockedAchievements.length}{" "}
+                logro{companion.unlockedAchievements.length === 1 ? "" : "s"}
+              </>
+            )}
+          </p>
+        </div>
+        <Sparkles className="text-amber h-5 w-5 shrink-0" />
+      </Link>
     </div>
   );
 }

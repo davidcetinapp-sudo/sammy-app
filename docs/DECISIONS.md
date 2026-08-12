@@ -505,3 +505,58 @@ en el futuro Google agrega una forma de desactivar la telemetría, o
 aparece una ruta de conversión a TensorFlow.js puro que no dependa de
 infraestructura frágil, migrar es solo cambiar
 `yamnet-provider.ts` — la interfaz `CryDetectionProvider` no cambia.
+
+## ADR-017 — "Tu compañero": 4 logros fijos, XP determinístico, id idempotente
+
+Fecha: 2026-08-12
+Estado: Aceptada
+Contexto: la sección 39 del master doc ("ACOMPAÑANTE / GAMIFICACIÓN")
+nunca se mapeó a ninguno de los 13 milestones (M0–M12) — quedó fuera
+del backlog por completo hasta que el usuario señaló que
+`Notas/2./3. INTERFAZ VISUAL` muestran una pantalla "Tu compañero"
+completa (nivel/XP, logros) que nunca se construyó. El placeholder en
+`src/app/(app)/profile/page.tsx` ("El acompañante... llegan junto con
+Calma (M9)") confirma que se sabía que faltaba.
+Decisión: 4 logros fijos y permanentes una vez desbloqueados —
+`first_entry`, `week_streak`, `all_caught_up`, `explorer`
+(`src/domain/companion/achievement-catalog.ts`) — elegidos porque cada
+uno tiene una señal real y verificable sin inventar datos ("logros por
+constancia de registros" y "por completar seguimientos", tal cual pide
+la sección 39), y ninguno menciona ni depende de medicamentos
+("nunca gamificar administración de medicamentos"). Una vez
+desbloqueado, un logro nunca se revoca — no existe ninguna lógica que
+lo quite (`evaluateAchievements()` solo decide qué desbloquear, nunca
+qué "des-desbloquear") — cumple "sin castigar al usuario" y "sin
+rachas que generen culpa" de forma estructural, no solo por
+convención.
+Nivel/XP (`src/domain/companion/level.ts`) es una fórmula pura,
+determinística y sin tope — "puramente cosmético" tal cual el master
+doc, no afecta ninguna otra parte de la app.
+`src/db/repositories/achievement-repository.ts` usa un id
+DETERMINÍSTICO (`{babyId}_{key}`) en vez del ULID que genera
+`create-repository.ts` genérico — necesario porque `useCompanion`
+reevalúa en cada cambio de Dexie (cualquier registro nuevo dispara un
+recálculo de `useLiveQuery`) y debe poder intentar "desbloquear" el
+mismo logro muchas veces sin duplicarlo nunca; también hace que el
+mismo logro sincronizado desde dos dispositivos aterrice en el MISMO
+doc de Firestore en vez de generar un conflicto de sync sin sentido
+(ver `src/sync/pull-sync.ts`, M8-P1-b).
+**Bug real encontrado en vivo, no en teoría** (E2E en mobile-safari,
+`tests/e2e/companion.spec.ts`): la primera versión de `all_caught_up`
+exigía solo `pendingReminders === 0` — trivialmente cierto para
+CUALQUIER usuario nuevo que nunca tuvo un recordatorio, así que se
+desbloqueaba junto con `first_entry` en la primerísima acción,
+vaciando de sentido el logro (y además causando una corrida entre dos
+escrituras casi simultáneas a `achievements` que el test en chromium
+pasó por una carrera favorable y el de mobile-safari no). Corregido
+exigiendo `totalReminders > 0` además de cero pendientes — "te pusiste
+al día" ahora requiere haber tenido algo de qué ponerse al día.
+Alternativas: (a) dejar la sección 39 sin implementar hasta un
+milestone dedicado — descartado, el usuario señaló el gap
+explícitamente y la pantalla ya tiene su placeholder esperando; (b)
+rachas con estado "en riesgo"/"rota" — descartado, contradice
+textualmente "sin rachas que generen culpa" de la sección 39.
+Consecuencias: agregar un quinto logro es solo una entrada nueva en
+`ACHIEVEMENT_CATALOG` + una condición en `evaluateAchievements()` —
+ninguna migración de schema (`AchievementRecord` ya existía desde M2,
+sin usar hasta ahora).
